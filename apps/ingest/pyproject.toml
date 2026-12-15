@@ -1,0 +1,24 @@
+[project]
+name = "shafaf-ingest"
+version = "0.1.0"
+description = "shafaf ingest worker."
+requires-python = ">=3.14"
+dependencies = [
+  "pydantic>=2.14",
+  "pydantic-settings>=2.16",
+  "sqlalchemy[asyncio]>=2.1",
+  "asyncpg>=0.32",
+  "alembic>=1.20",
+  "httpx>=0.28",
+  "aiokafka>=0.14",
+  "structlog>=26.1",
+  "prometheus-client>=0.26",
+  "shafaf-common",
+]
+
+[tool.uv.sources]
+shafaf-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
