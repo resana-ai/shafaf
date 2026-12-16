@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shafaf.resana.ai/contracts/events/shafaf.review.published.json",
+  "title": "shafaf.review.published",
+  "description": "A review or an interview experience became public (Core's company widget, the employer's webhook).",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "shafaf.review.published"
+    },
+    "data": {
+      "additionalProperties": false,
+      "description": "A review or an interview experience became public (Core's company widget, the employer's webhook).",
+      "properties": {
+        "review_id": {
+          "title": "Review Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "company_review",
+            "interview_experience"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "company_id": {
+          "title": "Company Id",
+          "type": "string"
+        },
+        "core_company_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Core Company Id"
+        },
+        "org_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Org Id"
+        },
+        "rating_count": {
+          "title": "Rating Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "review_id",
+        "kind",
+        "company_id",
+        "rating_count"
+      ],
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "evt_06H5K1A7JSRHD0HBV0T74GJN93",
+      "source": "https://shafaf.resana.ai",
+      "type": "shafaf.review.published",
+      "subject": "rev_06H5K1A7JSRHD0HBV0T74GJN88",
+      "time": "2026-12-09T06:37:16.566742Z",
+      "datacontenttype": "application/json",
+      "tenantid": "org_06H5K1A21DSNK2FX40G7PC6N34",
+      "data": {
+        "review_id": "rev_06H5K1A7JSRHD0HBV0T74GJN88",
+        "kind": "company_review",
+        "company_id": "cmp_06H5K1A7JSRHD0HBV0T74GJN89",
+        "org_id": "org_06H5K1A21DSNK2FX40G7PC6N34",
+        "rating_count": 12
+      }
+    }
+  ]
+}
