@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shafaf.resana.ai/contracts/events/shafaf.benchmark.updated.json",
+  "title": "shafaf.benchmark.updated",
+  "description": "A published cell changed. Keyed by ``cell_key`` (compacted topic); percentiles come from the API.",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "shafaf.benchmark.updated"
+    },
+    "data": {
+      "additionalProperties": false,
+      "description": "A published cell changed. Keyed by ``cell_key`` (compacted topic); percentiles come from the API.",
+      "properties": {
+        "cell_key": {
+          "title": "Cell Key",
+          "type": "string"
+        },
+        "role_id": {
+          "title": "Role Id",
+          "type": "string"
+        },
+        "location": {
+          "title": "Location",
+          "type": "string"
+        },
+        "experience_band": {
+          "title": "Experience Band",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "nominal",
+            "real"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "n_bucket": {
+          "title": "N Bucket",
+          "type": "string"
+        },
+        "data_version": {
+          "title": "Data Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cell_key",
+        "role_id",
+        "location",
+        "experience_band",
+        "basis",
+        "n_bucket",
+        "data_version"
+      ],
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "evt_06H5K1A7JSRHD0HBV0T74GJN93",
+      "source": "https://shafaf.resana.ai",
+      "type": "shafaf.benchmark.updated",
+      "subject": "frontend-developer|city:shiraz|3-5|all",
+      "time": "2026-12-09T06:37:16.566742Z",
+      "datacontenttype": "application/json",
+      "tenantid": "public",
+      "data": {
+        "cell_key": "frontend-developer|city:shiraz|3-5|all",
+        "role_id": "role_06H5K1A7JSRHD0HBV0T74GJN90",
+        "location": "city:shiraz",
+        "experience_band": "3-5",
+        "basis": "real",
+        "n_bucket": "25-49",
+        "data_version": "dv_06H5K1A7JSRHD0HBV0T74GJN91"
+      }
+    }
+  ]
+}
