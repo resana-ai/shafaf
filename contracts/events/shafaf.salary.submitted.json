@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shafaf.resana.ai/contracts/events/shafaf.salary.submitted.json",
+  "title": "shafaf.salary.submitted",
+  "description": "A salary report arrived (``shafaf-ingest`` validates it). Never delivered to customers.",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "shafaf.salary.submitted"
+    },
+    "data": {
+      "additionalProperties": false,
+      "description": "A salary report arrived (``shafaf-ingest`` validates it). Never delivered to customers.",
+      "properties": {
+        "submission_id": {
+          "title": "Submission Id",
+          "type": "string"
+        },
+        "verification": {
+          "enum": [
+            "none",
+            "work_email",
+            "payslip"
+          ],
+          "title": "Verification",
+          "type": "string"
+        },
+        "submitted_on": {
+          "title": "Submitted On",
+          "type": "string"
+        }
+      },
+      "required": [
+        "submission_id",
+        "verification",
+        "submitted_on"
+      ],
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "evt_06H5K1A7JSRHD0HBV0T74GJN93",
+      "source": "https://shafaf.resana.ai",
+      "type": "shafaf.salary.submitted",
+      "subject": "sub_06H5K1A7JSRHD0HBV0T74GJN88",
+      "time": "2026-12-09T06:37:16.566742Z",
+      "datacontenttype": "application/json",
+      "tenantid": "public",
+      "data": {
+        "submission_id": "sub_06H5K1A7JSRHD0HBV0T74GJN88",
+        "verification": "none",
+        "submitted_on": "2026-12-09"
+      }
+    }
+  ]
+}
