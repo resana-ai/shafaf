@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shafaf.resana.ai/contracts/events/shafaf.report.ready.json",
+  "title": "shafaf.report.ready",
+  "description": "A benchmark report is ready or its build failed.",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "shafaf.report.ready"
+    },
+    "data": {
+      "additionalProperties": false,
+      "description": "A benchmark report is ready or its build failed.",
+      "properties": {
+        "report_id": {
+          "title": "Report Id",
+          "type": "string"
+        },
+        "org_id": {
+          "title": "Org Id",
+          "type": "string"
+        },
+        "data_version": {
+          "title": "Data Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires At"
+        }
+      },
+      "required": [
+        "report_id",
+        "org_id",
+        "data_version",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "evt_06H5K1A7JSRHD0HBV0T74GJN93",
+      "source": "https://shafaf.resana.ai",
+      "type": "shafaf.report.ready",
+      "subject": "rpt_06H5K1A7JSRHD0HBV0T74GJN92",
+      "time": "2026-12-09T06:37:16.566742Z",
+      "datacontenttype": "application/json",
+      "tenantid": "org_06H5K1A21DSNK2FX40G7PC6N34",
+      "data": {
+        "report_id": "rpt_06H5K1A7JSRHD0HBV0T74GJN92",
+        "org_id": "org_06H5K1A21DSNK2FX40G7PC6N34",
+        "data_version": "dv_06H5K1A7JSRHD0HBV0T74GJN91",
+        "status": "ready",
+        "expires_at": "2027-03-17T10:00:00Z"
+      }
+    }
+  ]
+}
