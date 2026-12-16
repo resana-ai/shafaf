@@ -1,0 +1,80 @@
+[project]
+name = "shafaf-workspace"
+version = "0.0.0"
+requires-python = ">=3.14"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/ingest", "apps/analytics", "packages/py-common"]
+
+[dependency-groups]
+dev = [
+  "ruff>=0.17",
+  "mypy>=2.4",
+  "pytest>=9.1",
+  "pytest-cov>=7.1",
+  "anyio>=4.15",
+  "hypothesis>=6.170",
+  "respx>=0.23",
+  "testcontainers[postgres]>=4.15",
+  "schemathesis>=4.32",
+]
+docs = ["diagrams>=0.25"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["apps/*/src/*/migrations/versions", "platform/core"]  # platform/core is vendored from Core, as published
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "S", "ASYNC", "PT", "SIM", "PERF", "RUF", "DTZ", "TRY", "FAST"]
+ignore = ["TRY003", "RUF001", "RUF002", "RUF003", "S608", "E501"]  # Persian text is intentional and long; SQL text() uses bound parameters; the formatter wraps code, not strings
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "PLR2004", "E501", "S311"]
+"docs/diagrams/*.py" = ["S310"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["shafaf_api", "shafaf_ingest", "shafaf_analytics", "shafaf_common"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["apps/api/src", "apps/ingest/src", "apps/analytics/src", "packages/py-common/src"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["testcontainers.*", "aiokafka.*", "asyncpg.*", "jsonschema.*", "schemathesis.*", "diagrams.*", "yaml", "support", "messages_pages"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["apps.*.tests.*", "packages.*.tests.*"]
+disallow_untyped_defs = false  # fixtures and tests read best without annotations (as in Tik)
+disallow_incomplete_defs = false
+warn_unused_ignores = false
+warn_return_any = false
+disable_error_code = ["union-attr"]  # a missing row fails the test on that very line
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
+testpaths = ["apps", "packages"]
+pythonpath = ["apps/api/tests"]
+markers = [
+  "integration: needs Docker (Testcontainers)",
+  "contract: OpenAPI and Platform API contract tests",
+]
+filterwarnings = ["error", "ignore::DeprecationWarning:testcontainers.*", "ignore::DeprecationWarning:docker.*"]
+
+[tool.coverage.run]
+branch = true
+source = ["apps/api/src", "apps/ingest/src", "apps/analytics/src", "packages/py-common/src"]
+omit = ["*/migrations/*", "*/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload"]
