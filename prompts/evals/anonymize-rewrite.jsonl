@@ -1,0 +1,7 @@
+{"text": "برای سؤال به ۰۹۱۲۳۴۵۶۷۸۹ زنگ بزنید.", "expected": ["mobile"]}
+{"text": "ایمیل من sara@example.com است.", "expected": ["email"]}
+{"text": "Call me on +98 912 345 6789", "expected": ["mobile"]}
+{"text": "محیط کار آرام بود و حقوق سر وقت پرداخت می‌شد.", "expected": []}
+{"text": "سه سال آنجا بودم و دو بار افزایش حقوق گرفتم.", "expected": []}
+{"text": "The team was kind but the hours were long.", "expected": []}
+{"text": "شبا IR062960000000100324200001 را فرستادم", "expected": ["iban"]}
