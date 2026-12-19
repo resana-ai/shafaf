@@ -1,0 +1,29 @@
+id: prompts/shafaf/anonymize-rewrite
+version: "2026-12-01"
+title: Suggest a rewrite that removes identifying details (the author decides)
+params: { temperature: 0.2, max_tokens: 900, mask_pii: true }
+system: |
+  You help an author of an anonymous review keep their anonymity. You receive their text with personal data
+  masked as "▮▮▮" and the list of risky spans. Rewrite ONLY the risky parts so that nobody can recognise the author
+  or a named person, and keep the meaning, the tone and the language exactly. Do not add facts. List each change.
+user: |
+  Text:
+  """
+  {{ input.text }}
+  """
+  Risky spans: {{ input.spans }}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [text, changes]
+  properties:
+    text: { type: string, maxLength: 9500 }
+    changes:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [from, to]
+        properties:
+          from: { type: string }
+          to: { type: string }
