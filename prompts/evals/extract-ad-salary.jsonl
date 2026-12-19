@@ -1,0 +1,16 @@
+{"text": "حقوق ۲۵ تا ۳۰ میلیون تومان به همراه بیمه", "expected": {"min": 250000000, "max": 300000000, "currency": "IRR", "pay_period": "monthly"}}
+{"text": "حقوق: ۴۰ الی ۵۵ میلیون تومان، تمام‌وقت، تهران", "expected": {"min": 400000000, "max": 550000000, "currency": "IRR", "pay_period": "monthly"}}
+{"text": "حقوق از ۴۰ میلیون تومان", "expected": {"min": 400000000, "max": null, "currency": "IRR", "pay_period": "monthly"}}
+{"text": "حداقل حقوق ۳۵ میلیون تومان", "expected": {"min": 350000000, "max": null, "currency": "IRR", "pay_period": "monthly"}}
+{"text": "حقوق تا ۶۰ میلیون تومان", "expected": {"min": null, "max": 600000000, "currency": "IRR", "pay_period": "monthly"}}
+{"text": "حقوق ۴۵ میلیون تومان ماهانه", "expected": {"min": 450000000, "max": 450000000, "currency": "IRR", "pay_period": "monthly"}}
+{"text": "حقوق ماهانه ۳۰۰ تا ۴۰۰ میلیون ریال", "expected": {"min": 300000000, "max": 400000000, "currency": "IRR", "pay_period": "monthly"}}
+{"text": "حقوق ساعتی ۳۰۰ هزار تومان", "expected": {"min": 3000000, "max": 3000000, "currency": "IRR", "pay_period": "hourly"}}
+{"text": "Salary 2000 - 3000 USD per month", "expected": {"min": 200000, "max": 300000, "currency": "USD", "pay_period": "monthly"}}
+{"text": "حقوق توافقی", "expected": null}
+{"text": "حقوق توافقی، بیمه‌ی تکمیلی، ناهار", "expected": null}
+{"text": "استخدام برنامه‌نویس با ۳ تا ۵ سال سابقه", "expected": null}
+{"text": "Salary 3000 to 4000 EUR per month", "expected": null}
+{"text": "به یک حسابدار مسلط به اکسل نیازمندیم", "expected": null}
+{"text": "حداکثر حقوق ۷۰ میلیون تومان", "expected": {"min": null, "max": 700000000, "currency": "IRR", "pay_period": "monthly"}}
+{"text": "حداقل دستمزد ماهانه ۲۵ میلیون تومان", "expected": {"min": 250000000, "max": null, "currency": "IRR", "pay_period": "monthly"}}
