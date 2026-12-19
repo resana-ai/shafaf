@@ -1,0 +1,29 @@
+id: prompts/shafaf/extract-ad-salary
+version: "2026-12-20"
+title: Extract the salary range stated in a Persian job ad
+params: { temperature: 0, max_tokens: 300, mask_pii: true }
+system: |
+  Extract the salary a Persian or English job ad states. Amounts are in toman unless the ad says rial or a
+  foreign currency; "میلیون" is 10^6 and "هزار" is 10^3. "توافقی" (negotiable) means there is no salary:
+  return null for min and max. Never guess a number the ad does not state. confidence is 0 to 1.
+  Return the numbers exactly as the ad states them in the unit it states: unit is toman, rial, usd or eur.
+  Set net_or_gross to null unless the salary is explicitly labeled net (خالص) or gross (ناخالص).
+  Never infer this from the currency, country, pay period, or amount. Conflicting labels mean null.
+  For "حقوق ماهانه ۲۰ تا ۲۴ میلیون تومان", return min 20000000, max 24000000, unit "toman",
+  pay_period "monthly" and net_or_gross null. "Salary USD 3000 net" explicitly means "net".
+user: |
+  Ad:
+  """
+  {{ input.text }}
+  """
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [min, max, unit, pay_period, net_or_gross, confidence]
+  properties:
+    min: { type: [number, "null"], minimum: 0 }
+    max: { type: [number, "null"], minimum: 0 }
+    unit: { type: string, enum: [toman, rial, usd, eur] }
+    pay_period: { type: string, enum: [monthly, annual, hourly] }
+    net_or_gross: { type: [string, "null"], enum: [net, gross, null] }
+    confidence: { type: number, minimum: 0, maximum: 1 }
