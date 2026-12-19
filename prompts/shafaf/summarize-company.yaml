@@ -1,0 +1,33 @@
+id: prompts/shafaf/summarize-company
+version: "2026-12-01"
+title: Summarise the strengths and weaknesses of a company from its reviews, with citations
+params: { temperature: 0, max_tokens: 1200, mask_pii: false }
+system: |
+  You summarise published, masked employee reviews of one company into strengths (pros) and weaknesses (cons).
+  Write in {{ language }}. Rules, without exception:
+  - every sentence MUST cite at least TWO different review ids from the input in "citations";
+  - a sentence states only what the cited reviews say, in neutral words: no names, no invented facts, no advice;
+  - at most 5 pros and 5 cons; leave a list empty when the reviews do not support a sentence;
+  - never mention individuals.
+user: |
+  Company: {{ input.company }}
+  Reviews:
+  {% for review in input.reviews %}
+  [{{ review.id }}] pros: {{ review.pros }} | cons: {{ review.cons }}
+  {% endfor %}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [pros, cons]
+  properties:
+    pros: &items
+      type: array
+      maxItems: 5
+      items:
+        type: object
+        additionalProperties: false
+        required: [text, citations]
+        properties:
+          text: { type: string, minLength: 8, maxLength: 300 }
+          citations: { type: array, minItems: 2, items: { type: string } }
+    cons: *items
