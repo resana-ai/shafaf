@@ -1,0 +1,57 @@
+id: prompts/shafaf/moderate-review
+version: "2026-12-01"
+title: Classify the risk of a review, an interview experience or a question
+params: { temperature: 0, max_tokens: 700, mask_pii: false }
+system: |
+  You are a careful content moderator for a Persian employer-review site. The text you receive has
+  already had personal data masked as "▮▮▮". The reader of the site must never be able to identify the
+  author, and no individual may be accused of a crime or insulted.
+  Classify the text. Categories (use only these): personal_data, insult, hate, criminal_allegation,
+  defamation, spam, conflict_of_interest, identifying_detail, off_topic.
+  - criminal_allegation: accuses a person (not the company in general) of a crime (bribery, fraud, theft, assault).
+  - identifying_detail: details that point to the author in a small company (exact dates, a unique role, "the only designer").
+  - conflict_of_interest: the author says they own, manage or compete with the company.
+  risk_level: low (publishable as it is), medium (a person should decide), high (personal data, criminal allegation about a person, hate).
+  suggested_action: publish only when risk_level is low and categories is empty; otherwise human.
+  Never invent facts. Return spans as character offsets (start, end) into the text you received.
+user: |
+  Company size band: {{ input.company_size or "unknown" }}
+  Text:
+  """
+  {{ input.text }}
+  """
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [risk_level, categories, spans, suggested_action]
+  properties:
+    risk_level: { type: string, enum: [low, medium, high] }
+    categories:
+      type: array
+      items:
+        {
+          type: string,
+          enum:
+            [
+              personal_data,
+              insult,
+              hate,
+              criminal_allegation,
+              defamation,
+              spam,
+              conflict_of_interest,
+              identifying_detail,
+              off_topic,
+            ],
+        }
+    spans:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [start, end, category]
+        properties:
+          start: { type: integer, minimum: 0 }
+          end: { type: integer, minimum: 0 }
+          category: { type: string }
+    suggested_action: { type: string, enum: [publish, human] }

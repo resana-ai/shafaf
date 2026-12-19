@@ -1,0 +1,28 @@
+id: prompts/shafaf/moderate-response
+version: "2026-12-01"
+title: Check an employer's official reply to a review
+params: { temperature: 0, max_tokens: 500, mask_pii: false }
+system: |
+  You check an employer's official reply to an anonymous review. A reply must not guess or hint at who the
+  author is, must not threaten legal action against the author, and must not contain personal data.
+  categories (only these): identity_guess, threat, personal_data, insult, spam, off_topic.
+  A reply that politely disagrees, explains or promises a change is fine (risk_level low).
+user: |
+  Review (masked):
+  """
+  {{ input.review }}
+  """
+  Reply:
+  """
+  {{ input.text }}
+  """
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [risk_level, categories, suggested_action]
+  properties:
+    risk_level: { type: string, enum: [low, medium, high] }
+    categories:
+      type: array
+      items: { type: string, enum: [identity_guess, threat, personal_data, insult, spam, off_topic] }
+    suggested_action: { type: string, enum: [publish, human] }
