@@ -1,0 +1,23 @@
+# Shafaf's additions to Resana Core's compose services (platform/core/deploy/compose/core.yaml),
+# merged by compose.yaml's `include`. Relative paths resolve from that file's directory, so the
+# repository root is ../../../.. here.
+x-shafaf-core: &shafaf-core
+  volumes:
+    # Core registers Shafaf from its manifest: plans, scopes, OIDC clients (shafaf-web, shafaf),
+    # notification kinds and the MCP server
+    - ../../../../deploy/resana:/manifests:ro
+  environment:
+    CORE_PRODUCT_MANIFESTS: /manifests
+    CORE_CONTACT_HASH_KEY: ${CORE_CONTACT_HASH_KEY}
+    CORE_STAFF_EMAILS: ${CORE_STAFF_EMAILS}
+    CORE_SMS_WEBHOOK_SECRET: ${CORE_SMS_WEBHOOK_SECRET}
+    CORE_WEBHOOK_ALLOW_PRIVATE: "true"
+    SHAFAF_WEB_URL: http://localhost:${WEB_PORT:-3000}
+    SHAFAF_API_URL: http://api:8000
+
+services:
+  core-migrate: *shafaf-core
+  core: *shafaf-core
+  core-worker: *shafaf-core
+  core-scheduler: *shafaf-core
+  core-agents: *shafaf-core
