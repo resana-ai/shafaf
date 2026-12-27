@@ -1,0 +1,21 @@
+import { expect, it } from "vitest";
+import { day, monthLabel, typedNumber } from "./format";
+
+it("writes days and months as people of the page's language do", () => {
+  expect(day("2027-12-25T10:00:00Z", "fa")).toMatch(/۱۴۰۶/);
+  expect(day("2027-12-25T10:00:00Z", "fa")).not.toMatch(/[0-9]/);
+  expect(day("2027-12-25", "en")).toBe("25 Dec 2027");
+  expect(monthLabel("1405-10", "fa")).toBe("دی ۱۴۰۵");
+  expect(monthLabel("1405-10", "en")).toBe("Dey 1405");
+  expect(monthLabel("1405-13", "en")).toBe("1405-13");
+});
+
+it("shows a typed number in the page's digits and keeps thousands apart, however it was typed", () => {
+  for (const typed of ["65000000", "۶۵۰۰۰۰۰۰", "65,000,000", "۶۵٬۰۰۰٬۰۰۰"]) {
+    expect(typedNumber(typed, "fa")).toBe("۶۵٬۰۰۰٬۰۰۰");
+    expect(typedNumber(typed, "en")).toBe("65,000,000");
+  }
+  expect(typedNumber("42.5", "fa")).toBe("۴۲.۵");
+  expect(typedNumber("۴۲ میلیون", "fa")).toBe("۴۲ میلیون");
+  expect(typedNumber("", "fa")).toBe("");
+});
