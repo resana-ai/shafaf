@@ -1,0 +1,243 @@
+# Override these defaults with an environment-specific values file.
+# values.schema.json validates the merged values.
+
+environment: production
+team: shafaf
+
+image:
+  registry: ghcr.io
+  repository: resana-ai/shafaf
+  tag: "" # defaults to .Chart.AppVersion
+  digests: {}
+  requireDigests: false
+  pullPolicy: IfNotPresent
+
+host: shafaf.resana.ai
+gateway: { name: public, namespace: envoy-gateway-system, sectionName: https }
+
+kafka:
+  bootstrap: kafka-bootstrap.kafka.svc:9092
+
+components:
+  # shafaf-web: the public SEO site and the signed-in pages. Public pages carry no cookie, so the
+  # gateway and the internal CDN may cache them (ADR 0006); /p/* (the private twins) never.
+  web:
+    enabled: true
+    port: 3000
+    path: /
+    replicas: 3
+    env:
+      # Kubernetes sets HOSTNAME to the pod name, and Next's standalone server listens on it
+      HOSTNAME: "0.0.0.0"
+    resources: { requests: { cpu: 150m, memory: 192Mi }, limits: { memory: 384Mi } }
+    autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 16, targetCPU: 65 }
+    pdb: { minAvailable: 2 }
+    probes: { liveness: /api/healthz, readiness: /api/healthz }
+    ingressFrom: [gateway]
+    egressTo: [api, identity, otel]
+  api:
+    enabled: true
+    port: 8000
+    path: /api
+    rewritePrefix: / # FastAPI runs with root_path=/api
+    args: ["shafaf_api"]
+    replicas: 3
+    resources: { requests: { cpu: 250m, memory: 256Mi }, limits: { memory: 512Mi } }
+    autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 20, targetCPU: 65 }
+    pdb: { minAvailable: 2 }
+    probes: { liveness: /livez, readiness: /readyz, startup: /livez }
+    metrics: true
+    ingressFrom: [gateway, web, ingest, monitoring]
+    egressTo: [postgres, valkey, kafka, core, identity, otel]
+  # The transactional outbox to Kafka as CloudEvents (shafaf.*); replicas claim rows with SKIP LOCKED.
+  relay:
+    enabled: true
+    image: api
+    args: ["shafaf_api.events.relay"]
+    replicas: 1
+    resources: { requests: { cpu: 50m, memory: 160Mi }, limits: { memory: 320Mi } }
+    terminationGracePeriodSeconds: 30
+    ingressFrom: []
+    egressTo: [postgres, kafka, otel]
+  # Core events (core.*), idempotent through processed_events; KEDA follows the lag.
+  consumer:
+    enabled: true
+    image: api
+    args: ["shafaf_api.events.consumer"]
+    replicas: 1
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 384Mi } }
+    keda:
+      { enabled: true, minReplicas: 1, maxReplicas: 4, topic: core.dsr, consumerGroup: shafaf-api, lagThreshold: "100" }
+    terminationGracePeriodSeconds: 30
+    ingressFrom: []
+    egressTo: [postgres, kafka, core, identity, otel]
+  # shafaf-ingest: validates reported salaries, extracts advertised salaries, runs the moderation
+  # pipeline (the shafaf-moderation module); it never touches Core's user data. Scales on the lag of
+  # shafaf.salary; talks to the API only through the internal endpoints.
+  ingest:
+    enabled: true
+    port: 8000
+    args: ["shafaf_ingest", "worker"]
+    replicas: 2
+    env:
+      SHAFAF_METRICS_PORT: "8000"
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 384Mi } }
+    keda:
+      {
+        enabled: true,
+        minReplicas: 2,
+        maxReplicas: 8,
+        topic: shafaf.salary,
+        consumerGroup: shafaf-ingest,
+        lagThreshold: "200",
+      }
+    pdb: { minAvailable: 1 }
+    probes: { liveness: /livez, readiness: /readyz }
+    metrics: true
+    terminationGracePeriodSeconds: 60
+    ingressFrom: [monitoring]
+    egressTo: [postgres, kafka, api, core, otel]
+  # shafaf-analytics runs only as CronJobs (nightly, hourly, FX); the component entry gives them an image.
+  analytics:
+    enabled: false
+    image: analytics
+    args: ["shafaf_analytics"]
+    resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 768Mi } }
+    egressTo: [postgres, kafka, api, core, otel]
+
+# One CronJob per row of the "background jobs" table of the product spec (times Asia/Tehran);
+# every job is idempotent and runs under an advisory lock (a rerun after a crash changes nothing twice).
+cronJobs:
+  - { name: aggregates-nightly, component: analytics, schedule: "0 2 * * *", args: ["shafaf_analytics", "nightly"] }
+  - { name: aggregates-hourly, component: analytics, schedule: "10 * * * *", args: ["shafaf_analytics", "hourly"] }
+  - { name: fx-rates, component: analytics, schedule: "30 5 * * *", args: ["shafaf_analytics", "fx"] }
+  - { name: publish-reviews, schedule: "*/15 * * * *", args: ["python", "-m", "shafaf_api.jobs.publish_reviews"] }
+  - { name: summaries, schedule: "40 3 * * 6", args: ["python", "-m", "shafaf_api.jobs.summaries"] }
+  - { name: reference-sync, schedule: "0 6 * * *", args: ["python", "-m", "shafaf_api.jobs.reference_sync"] }
+  - {
+      name: price-index-reminder,
+      schedule: "0 9 5 * *",
+      args: ["python", "-m", "shafaf_api.jobs.price_index_reminder"],
+    }
+  - { name: access-expiry, schedule: "30 8 * * *", args: ["python", "-m", "shafaf_api.jobs.access_expiry"] }
+  - { name: employer-digest, schedule: "0 9 * * *", args: ["python", "-m", "shafaf_api.jobs.employer_digest"] }
+  - { name: reports, schedule: "*/5 * * * *", args: ["python", "-m", "shafaf_api.jobs.reports"] }
+  - { name: retention, schedule: "30 3 * * *", args: ["python", "-m", "shafaf_api.jobs.retention"] }
+  - { name: audit-forward, schedule: "*/5 * * * *", args: ["python", "-m", "shafaf_api.jobs.audit_forward"] }
+  - {
+      name: moderation-waves,
+      component: ingest,
+      schedule: "5 * * * *",
+      args: ["python", "-m", "shafaf_ingest", "waves"],
+    }
+  - {
+      name: moderation-sla,
+      component: ingest,
+      schedule: "*/15 * * * *",
+      args: ["python", "-m", "shafaf_ingest", "sla"],
+    }
+  - { name: signals-purge, component: ingest, schedule: "20 4 * * *", args: ["python", "-m", "shafaf_ingest", "purge"] }
+
+migrations:
+  enabled: true
+  component: api
+  args: ["python", "-m", "shafaf_api.migrate", "upgrade", "head"]
+
+jobResources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+
+smokeTest:
+  component: api
+
+# Non-secret settings shared by every component (values may use templates).
+config:
+  SHAFAF_ENV: '{{ .Values.environment | replace "production" "prod" }}'
+  SHAFAF_ROOT_PATH: /api
+  SHAFAF_PUBLIC_URL: "https://{{ .Values.host }}"
+  SHAFAF_REDIS_URL: redis://valkey.valkey.svc:6379/0
+  SHAFAF_KAFKA_BOOTSTRAP: "{{ .Values.kafka.bootstrap }}"
+  SHAFAF_OIDC_ISSUER: https://id.resana.ai
+  SHAFAF_OIDC_JWKS_URL: https://id.resana.ai/.well-known/jwks.json
+  SHAFAF_OIDC_AUDIENCE: shafaf
+  SHAFAF_PLATFORM_MODE: http
+  SHAFAF_PLATFORM_API_URL: http://core.core.svc:8080/platform/v1
+  SHAFAF_PLATFORM_TOKEN_URL: https://id.resana.ai/oauth/token
+  SHAFAF_CORE_REGISTER: "false" # the manifest (deploy/resana/product.yaml) registers the product
+  SHAFAF_GATEWAY_BASE_URL: "http://{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc:8000"
+  SHAFAF_API_INTERNAL_URL: "http://{{ .Release.Name }}-api:8000"
+  SHAFAF_OTEL_ENDPOINT: http://otel-collector.observability.svc:4318
+  SHAFAF_MCP_ALLOWED_HOSTS: '["{{ .Values.host }}","{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc:8000"]'
+  API_INTERNAL_URL: "http://{{ .Release.Name }}-api:8000"
+  APP_URL: "https://{{ .Values.host }}"
+  OIDC_ISSUER: https://id.resana.ai
+  OIDC_CLIENT_ID: shafaf-web
+  OIDC_SCOPES: >-
+    openid profile shafaf.salaries:read shafaf.contributions:read shafaf.contributions:write shafaf.companies:read
+    shafaf.reviews:write shafaf.employer:read shafaf.employer:write shafaf.benchmarks:read shafaf.benchmarks:write core.ai:use core.agents:write core.approvals:write
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc:4318
+
+# Vault KV path read by External Secrets: SHAFAF_SECRET_KEY, SHAFAF_CONTRIBUTOR_KEY, SHAFAF_LINK_KEY,
+# SHAFAF_PLATFORM_CLIENT_SECRET, SHAFAF_INTERNAL_TOKEN (only where mTLS is not used), SESSION_SECRET,
+# pg_username, pg_password. The contributor key and the link key are different on purpose (ADR 0005).
+secrets:
+  store: vault
+  storeKind: ClusterSecretStore
+  path: products/shafaf
+  refreshInterval: 1h
+  databaseUrlKey: SHAFAF_DATABASE_URL
+
+postgres:
+  enabled: true
+  instances: 3
+  storage: 50Gi
+  database: shafaf
+  owner: shafaf
+  poolerInstances: 2
+  parameters: { max_connections: "200", shared_buffers: "1GB" }
+  backups: { enabled: true, objectStore: shafaf-backups }
+
+networkPolicy:
+  enabled: true
+  monitoringNamespace: monitoring
+  # Named egress targets that components list in egressTo (components and "postgres" are built in).
+  targets:
+    kafka:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kafka } } }]
+      ports: [{ port: 9092, protocol: TCP }]
+    core:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: core } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+    identity:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: core } } }]
+      ports: [{ port: 8080, protocol: TCP }, { port: 443, protocol: TCP }]
+    valkey:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: valkey } } }]
+      ports: [{ port: 6379, protocol: TCP }]
+    otel:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: observability } } }]
+      ports: [{ port: 4317, protocol: TCP }, { port: 4318, protocol: TCP }]
+  jobEgressTo: [postgres, kafka, core, identity, otel, api]
+
+# Production canary for the API and the web app (gitops turns this on per environment).
+rollouts:
+  enabled: false
+  components: [api, web]
+  prometheus: http://prometheus.monitoring.svc:9090
+
+# SLOs of the product spec (§12), as code (Sloth). {{ .service }} is the component's service name.
+slos:
+  - component: api
+    name: availability
+    objective: 99.9
+    description: Shafaf API answers without server errors
+    alert: ShafafApiAvailability
+    runbook: outbox-lag
+    errorQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_response_status_code=~"5.."}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}"}[{{ "{{" }}.window{{ "}}" }}]))'
+  - component: web
+    name: public-pages
+    objective: 99.95
+    description: Public pages answer without server errors (served from cache where possible)
+    alert: ShafafPublicPages
+    runbook: aggregates-held
+    errorQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_response_status_code=~"5.."}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}"}[{{ "{{" }}.window{{ "}}" }}]))'
