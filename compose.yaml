@@ -1,0 +1,174 @@
+# `make dev` — the whole product on a laptop: web, API, workers, data, Resana Core v2 (vendored in
+# platform/core: "Sign in with Resana", the Platform API, messaging, files, the MCP gateway and the event bus)
+# and an observability stack. Docker Hub images come through ${MIRROR} (a Harbor proxy inside Iran).
+# Host ports default to 3000 (web), 8000 (API), 8080 (Core), 5432, 3001 (Grafana) and 8025 (Mailpit); override
+# WEB_PORT, API_PORT, CORE_PORT, PG_PORT, GRAFANA_PORT and MAILPIT_PORT to run several Resana products side by side.
+name: shafaf
+
+include:
+  - path:
+      - platform/core/deploy/compose/core.yaml
+      - deploy/compose/core.override.yaml
+    env_file: deploy/compose/core.env
+
+x-python: &python
+  build:
+    context: .
+    dockerfile: deploy/docker/python.Dockerfile
+    args: { APP: api, MIRROR: "${MIRROR:-docker.io}" }
+    secrets: [ca]
+  image: shafaf/api:dev
+  env_file: [.env.dev]
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    valkey: { condition: service_healthy }
+    redpanda: { condition: service_healthy }
+
+services:
+  migrate:
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: api, MIRROR: "${MIRROR:-docker.io}" }
+      secrets: [ca]
+    image: shafaf/api:dev
+    env_file: [.env.dev]
+    command: ["shafaf_api.migrate", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *python
+    command: ["shafaf_api"]
+    environment: # CI's contract fuzzing switches the rate limits off (refused in staging and prod)
+      SHAFAF_RATE_LIMITS: ${SHAFAF_RATE_LIMITS:-true}
+    ports: ["${API_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      retries: 30
+    develop:
+      watch:
+        - { action: rebuild, path: apps/api/src }
+        - { action: rebuild, path: packages/py-common/src }
+
+  relay: # the outbox to Kafka (CloudEvents)
+    <<: *python
+    command: ["shafaf_api.events.relay"]
+
+  consumer: # Core events from Kafka
+    <<: *python
+    command: ["shafaf_api.events.consumer"]
+
+  ingest: # salary validation, advertised salaries, moderation
+    <<: *python
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: ingest, MIRROR: "${MIRROR:-docker.io}" }
+      secrets: [ca]
+    image: shafaf/ingest:dev
+    command: ["shafaf_ingest", "worker"]
+    environment: { SHAFAF_METRICS_PORT: "8000" }
+    depends_on:
+      api: { condition: service_healthy }
+
+  analytics: # the dev scheduler: nightly 02:00, hourly for busy cells, FX daily
+    <<: *python
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: analytics, MIRROR: "${MIRROR:-docker.io}" }
+      secrets: [ca]
+    image: shafaf/analytics:dev
+    command: ["shafaf_analytics", "loop"]
+    environment: { SHAFAF_METRICS_PORT: "8000" }
+    depends_on:
+      api: { condition: service_healthy }
+
+  seed: # fictional Persian demo data: companies, salaries, reviews; run `make seed-demo`
+    <<: *python
+    command: ["shafaf_api.seed"]
+    profiles: [seed]
+    depends_on:
+      api: { condition: service_healthy }
+
+  web: # the public site and the signed-in pages
+    build:
+      context: .
+      dockerfile: deploy/docker/next.Dockerfile
+      args: { APP: web, MIRROR: "${MIRROR:-docker.io}" }
+      secrets: [ca]
+    image: shafaf/web:dev
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      ENVIRONMENT: development
+      APP_URL: http://localhost:${WEB_PORT:-3000}
+      OIDC_ISSUER: http://core:8080
+      OIDC_PUBLIC_ISSUER: http://localhost:${CORE_PORT:-8080}
+      OIDC_CLIENT_ID: shafaf-web
+      SESSION_SECRET: dev-only-session-secret-dev-only-session
+      RESANA_COPILOT_URL: http://localhost:${CORE_PORT:-8080}/copilot
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
+    ports: ["${WEB_PORT:-3000}:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/healthz"]
+      interval: 5s
+      retries: 30
+    depends_on:
+      api: { condition: service_healthy }
+      core: { condition: service_healthy }
+
+  postgres:
+    image: ${MIRROR:-docker.io}/library/postgres:18-alpine
+    environment: { POSTGRES_PASSWORD: postgres }
+    # over TCP: during first start the init scripts run on a server that only listens on the socket
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U shafaf -d shafaf"], interval: 3s, retries: 30 }
+    ports: ["${PG_PORT:-5432}:5432"]
+    volumes:
+      - pg:/var/lib/postgresql
+      - ./deploy/compose/postgres-init.sql:/docker-entrypoint-initdb.d/10-shafaf.sql:ro
+      - ./platform/core/deploy/docker/postgres-init-core.sql:/docker-entrypoint-initdb.d/20-core.sql:ro
+
+  valkey:
+    image: ${MIRROR:-docker.io}/valkey/valkey:9-alpine
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 3s, retries: 30 }
+
+  redpanda:
+    image: ${MIRROR:-docker.io}/redpandadata/redpanda:v26.2.2
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://redpanda:9092
+    healthcheck: { test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"], interval: 5s, retries: 30 }
+
+  minio: # Core's file store (S3)
+    image: ${MIRROR:-docker.io}/pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_KMS_SECRET_KEY: ${MINIO_KMS_SECRET_KEY:-core-dev-key:cmVzYW5hLWNvcmUtZGV2LWttcy1rZXktMzItYnl0ZXM=}
+    volumes: [minio:/data]
+    healthcheck: { test: ["CMD", "mc", "ready", "local"], interval: 5s, retries: 30 }
+
+  otel: # Grafana + Prometheus + Loki + Tempo in one container
+    image: ${MIRROR:-docker.io}/grafana/otel-lgtm:0.37.0
+    ports: ["${GRAFANA_PORT:-3001}:3000"]
+    healthcheck: { start_period: 5m, start_interval: 5s }
+
+  mailpit:
+    image: ${MIRROR:-docker.io}/axllent/mailpit:v1.31
+    ports: ["${MAILPIT_PORT:-8025}:8025"]
+
+volumes:
+  pg: {}
+  minio: {}
+
+secrets:
+  ca: # the CA of a TLS-intercepting proxy for image builds (BUILD_CA_FILE); empty by default
+    file: ${BUILD_CA_FILE:-./deploy/docker/no-ca.pem}
