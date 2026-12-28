@@ -1,0 +1,48 @@
+# Shafaf on the Resana Hire Stack (Resana Core v2). The platform chart runs in the `resana-hire` namespace;
+# this overlay points Shafaf at its Core, Redpanda, Valkey and MinIO.
+#
+#   helm upgrade --install shafaf deploy/helm/shafaf -n shafaf --create-namespace \
+#     -f deploy/helm/shafaf/values-ecosystem.yaml
+#
+# Secrets still come from External Secrets (secrets.path): the Vault entry holds the `shafaf` service client's secret
+# in Core v2 (SHAFAF_PLATFORM_CLIENT_SECRET, `shafaf-dev-secret` in dev). The web client `shafaf-web` is public (PKCE).
+# Core reads the product from deploy/resana/product.yaml (no start-up registration).
+environment: staging
+host: shafaf.resana.localhost
+
+kafka:
+  bootstrap: redpanda.resana-hire.svc:9092
+
+config:
+  SHAFAF_PUBLIC_URL: "http://{{ .Values.host }}"
+  SHAFAF_REDIS_URL: redis://valkey.resana-hire.svc:6379/28
+  SHAFAF_OIDC_ISSUER: http://core.resana.localhost
+  SHAFAF_OIDC_JWKS_URL: http://core.resana-hire.svc:8080/.well-known/jwks.json
+  SHAFAF_PLATFORM_MODE: http
+  SHAFAF_PLATFORM_API_URL: http://core.resana-hire.svc:8080/platform/v1
+  SHAFAF_PLATFORM_TOKEN_URL: http://core.resana-hire.svc:8080/oauth/token
+  SHAFAF_CORE_REGISTER: "false"
+  SHAFAF_GATEWAY_BASE_URL: "http://{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc:8000"
+  SHAFAF_OTEL_ENDPOINT: ""
+  APP_URL: "http://{{ .Values.host }}"
+  OIDC_ISSUER: http://core.resana.localhost
+  RESANA_COPILOT_URL: http://core.resana.localhost/copilot
+  OIDC_CLIENT_ID: shafaf-web
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""
+
+networkPolicy:
+  targets:
+    kafka:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: resana-hire } } }]
+      ports: [{ port: 9092, protocol: TCP }]
+    core:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: resana-hire } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+    identity: # the public issuer, through the ingress controller (CoreDNS rewrite on kind)
+      to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: resana-hire } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+      ports: [{ port: 8080, protocol: TCP }, { port: 80, protocol: TCP }, { port: 443, protocol: TCP }]
+    valkey:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: resana-hire } } }]
+      ports: [{ port: 6379, protocol: TCP }]
