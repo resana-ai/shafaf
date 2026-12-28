@@ -1,0 +1,180 @@
+# External Resana Core and data services. Use this file alone. See docs/external-core.md.
+name: resana-shafaf
+
+x-api: &api
+  build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: api } }
+  restart: unless-stopped
+  env_file:
+    - path: "${SHAFAF_EXTRA_ENV_FILE:-./.env.production.local}"
+      required: false
+  environment: &api-env
+    SHAFAF_ENV: "prod"
+    SHAFAF_PORT: "8000"
+    SHAFAF_PLATFORM_MODE: "http"
+    SHAFAF_PUBLIC_URL: "${SHAFAF_WEB_URL:?required}"
+    SHAFAF_OIDC_ISSUER: "${CORE_PUBLIC_URL:?required}"
+    SHAFAF_OIDC_JWKS_URL: "${CORE_INTERNAL_URL:?required}/.well-known/jwks.json"
+    SHAFAF_PLATFORM_API_URL: "${CORE_INTERNAL_URL:?required}/platform/v1"
+    SHAFAF_PLATFORM_TOKEN_URL: "${CORE_INTERNAL_URL:?required}/oauth/token"
+    SHAFAF_PLATFORM_CLIENT_ID: "shafaf"
+    SHAFAF_PLATFORM_CLIENT_SECRET: "${SHAFAF_PLATFORM_CLIENT_SECRET:?required}"
+    SHAFAF_DATABASE_URL: "${SHAFAF_DATABASE_URL:?required}"
+    SHAFAF_REDIS_URL: "${SHAFAF_REDIS_URL:?required}"
+    SHAFAF_KAFKA_BOOTSTRAP: "${KAFKA_BOOTSTRAP:?required}"
+    SHAFAF_SECRET_KEY: "${SHAFAF_SECRET_KEY:?required}"
+    SHAFAF_CONTRIBUTOR_KEY: "${SHAFAF_CONTRIBUTOR_KEY:?required}"
+    SHAFAF_LINK_KEY: "${SHAFAF_LINK_KEY:?required}"
+    SHAFAF_API_PUBLIC_URL: "${SHAFAF_PUBLIC_API_URL:?required}"
+    SHAFAF_BILLING_MODE: "entitlement"
+  depends_on:
+    shafaf-migrate: { condition: service_completed_successfully }
+
+services:
+  shafaf-migrate:
+    networks:
+      resana-production:
+        aliases: [shafaf-migrate]
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: api } }
+    command: ["shafaf_api.migrate", "upgrade", "head"]
+    restart: "no"
+    environment:
+      <<: *api-env
+      SHAFAF_DATABASE_URL: "${SHAFAF_MIGRATION_DATABASE_URL:?required}"
+
+  shafaf-api:
+    networks:
+      resana-production:
+        aliases: [shafaf-api]
+    <<: *api
+    command: ["shafaf_api"]
+    expose: ["8000"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz',timeout=4)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  shafaf-relay:
+    networks:
+      resana-production:
+        aliases: [shafaf-relay]
+    <<: *api
+    command: ["shafaf_api.events.relay"]
+
+  shafaf-consumer:
+    networks:
+      resana-production:
+        aliases: [shafaf-consumer]
+    <<: *api
+    command: ["shafaf_api.events.consumer"]
+
+  shafaf-scheduler:
+    networks:
+      resana-production:
+        aliases: [shafaf-scheduler]
+    <<: *api
+    command: ["shafaf_api.jobs.scheduler"]
+
+  shafaf-ingest-migrate:
+    networks:
+      resana-production:
+        aliases: [shafaf-ingest-migrate]
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: ingest } }
+    command: ["shafaf_ingest", "migrate"]
+    restart: "no"
+    depends_on:
+      shafaf-migrate: { condition: service_completed_successfully }
+    environment:
+      SHAFAF_DATABASE_URL: "${SHAFAF_MIGRATION_DATABASE_URL:?required}"
+
+  shafaf-ingest:
+    networks:
+      resana-production:
+        aliases: [shafaf-ingest]
+    restart: unless-stopped
+    env_file:
+      - path: "${SHAFAF_EXTRA_ENV_FILE:-./.env.production.local}"
+        required: false
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: ingest } }
+    command: ["shafaf_ingest", "worker"]
+    depends_on:
+      shafaf-api: { condition: service_healthy }
+      shafaf-ingest-migrate: { condition: service_completed_successfully }
+    environment:
+      SHAFAF_ENV: "prod"
+      SHAFAF_DATABASE_URL: "${SHAFAF_INGEST_DATABASE_URL:?required}"
+      SHAFAF_API_INTERNAL_URL: "http://shafaf-api:8000"
+      SHAFAF_KAFKA_BOOTSTRAP: "${KAFKA_BOOTSTRAP:?required}"
+      SHAFAF_PLATFORM_API_URL: "${CORE_INTERNAL_URL:?required}/platform/v1"
+      SHAFAF_PLATFORM_TOKEN_URL: "${CORE_INTERNAL_URL:?required}/oauth/token"
+      SHAFAF_PLATFORM_CLIENT_ID: "shafaf"
+      SHAFAF_PLATFORM_CLIENT_SECRET: "${SHAFAF_PLATFORM_CLIENT_SECRET:?required}"
+
+  shafaf-analytics-migrate:
+    networks:
+      resana-production:
+        aliases: [shafaf-analytics-migrate]
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: analytics } }
+    command: ["shafaf_analytics", "migrate"]
+    restart: "no"
+    depends_on:
+      shafaf-migrate: { condition: service_completed_successfully }
+    environment:
+      SHAFAF_DATABASE_URL: "${SHAFAF_MIGRATION_DATABASE_URL:?required}"
+
+  shafaf-analytics:
+    networks:
+      resana-production:
+        aliases: [shafaf-analytics]
+    restart: unless-stopped
+    env_file:
+      - path: "${SHAFAF_EXTRA_ENV_FILE:-./.env.production.local}"
+        required: false
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: analytics } }
+    command: ["shafaf_analytics", "loop"]
+    depends_on:
+      shafaf-api: { condition: service_healthy }
+      shafaf-analytics-migrate: { condition: service_completed_successfully }
+    environment:
+      SHAFAF_ENV: "prod"
+      SHAFAF_DATABASE_URL: "${SHAFAF_ANALYTICS_DATABASE_URL:?required}"
+      SHAFAF_API_INTERNAL_URL: "http://shafaf-api:8000"
+      SHAFAF_PLATFORM_API_URL: "${CORE_INTERNAL_URL:?required}/platform/v1"
+      SHAFAF_PLATFORM_TOKEN_URL: "${CORE_INTERNAL_URL:?required}/oauth/token"
+      SHAFAF_PLATFORM_CLIENT_ID: "shafaf"
+      SHAFAF_PLATFORM_CLIENT_SECRET: "${SHAFAF_PLATFORM_CLIENT_SECRET:?required}"
+
+  shafaf-web:
+    networks:
+      resana-production:
+        aliases: [shafaf-web]
+    build: { context: ., dockerfile: deploy/docker/next.Dockerfile, args: { APP: web } }
+    restart: unless-stopped
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    depends_on:
+      shafaf-api: { condition: service_healthy }
+    environment:
+      API_INTERNAL_URL: "http://shafaf-api:8000"
+      APP_URL: "${SHAFAF_WEB_URL:?required}"
+      OIDC_ISSUER: "${CORE_INTERNAL_URL:?required}"
+      OIDC_PUBLIC_ISSUER: "${CORE_PUBLIC_URL:?required}"
+      OIDC_CLIENT_ID: "shafaf-web"
+      SESSION_SECRET: "${SHAFAF_WEB_SESSION_SECRET:?required}"
+      RESANA_COPILOT_URL: "${CORE_PUBLIC_URL:?required}/copilot"
+
+networks:
+  # Coolify reads the network name before environment expansion. Override with a second YAML file.
+  resana-production:
+    name: resana-production
+    external: true
