@@ -1,0 +1,11 @@
+{
+  "chart": "shafaf",
+  "images": [
+    "api",
+    "ingest",
+    "analytics",
+    "web"
+  ],
+  "openapi": "contracts/openapi/shafaf-api.json",
+  "use_repository_name": true
+}
