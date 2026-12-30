@@ -71,6 +71,14 @@ Compare two offers for the same role and city. Enter a consistent pay period, se
 
 ![Choose take-home or gross pay, display units and the notifications you receive.](docs/images/detail.png)
 
+### Describe the process you went through
+
+Choose the stages you actually completed, how long they took and the outcome. Leave out interviewer names and other identifying details. You can check progress in My contributions after submission.
+
+**[Record the interview stages, duration and outcome.](docs/guide/en/features.md)**
+
+![Record the interview stages, duration and outcome.](docs/images/page.png)
+
 ## AI agents and human review
 
 <p>
@@ -111,6 +119,10 @@ sequenceDiagram
 
 > [!CAUTION]
 > A small sample can make a pay range misleading. Check the cohort size, pay period and currency before sharing a comparison.
+
+**[Review a company and check how the form protects people on small teams.](docs/guide/en/features.md)**
+
+![Review a company and check how the form protects people on small teams.](docs/images/context.png)
 
 ## System design
 
@@ -258,6 +270,8 @@ The sample chart renders **54 Kubernetes objects** without test hooks. Open the 
 <a href="docs/releases.md"><img src="docs/guide/badges/ghcr.svg" alt="GHCR" height="28"></a>
 <a href=".github/workflows/release.yml"><img src="docs/guide/badges/signatures.svg" alt="Signatures" height="28"></a>
 </p>
+
+[Download the release package](https://github.com/resana-ai/shafaf/releases) · [Browse GitHub Packages](https://github.com/orgs/resana-ai/packages)
 
 Before rolling out Shafaf, match the signed container images to the Helm chart and Git commit. The [release guide](docs/releases.md) lists the image paths, checksums and verification commands.
 
