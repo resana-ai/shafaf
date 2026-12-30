@@ -4,7 +4,13 @@ import { freshPerson, signIn } from "./helpers";
 test.describe("moderation console", () => {
   test("ordinary people do not see the console", async ({ page }) => {
     await signIn(page, freshPerson(), "/en/console/moderation");
-    await expect(page.getByRole("alert")).toContainText(/moderators/i);
+    await expect(
+      page
+        .getByRole("main")
+        .getByRole("alert")
+        .filter({ hasText: /moderators/i }),
+    ).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Content review" })).toHaveCount(0);
   });
 
   test("a moderator sees the queue, a case with highlights and no author, and can claim it", async ({ page }) => {

@@ -61,7 +61,10 @@ test.describe("give to get", () => {
       .getByLabel("Weaknesses")
       .fill("Release nights are long and promotion decisions are slow, though the pay arrives on time.");
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await expect(page.getByTestId("pii-preview")).toContainText(/Nothing identifying/);
+    const preview = page.getByTestId("pii-preview");
+    await expect(preview.getByRole("status")).toHaveText("We found nothing that could give you away.");
+    await expect(preview.getByRole("alert")).toHaveCount(0);
+    await expect(preview).not.toContainText("09121234567");
     await page.getByLabel(/terms|content rules/i).check();
     await page.getByLabel(/anonymous/i).check();
     await page.getByRole("button", { name: "Submit" }).click();

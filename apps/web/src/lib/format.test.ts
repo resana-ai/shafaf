@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { day, monthLabel, typedNumber } from "./format";
+import { bandText, day, monthLabel, typedNumber } from "./format";
+
+it("uses a singular upper bound for a short interview without changing ranges or rates", () => {
+  expect(bandText("<1w", "en")).toBe("under 1 week");
+  expect(bandText("<1m", "en")).toBe("under 1 month");
+  expect(bandText("<1%", "en")).toBe("under 1%");
+  expect(bandText("1-2w", "en")).toBe("1 to 2 weeks");
+  expect(bandText("<1w", "fa")).toBe("کمتر از ۱ هفته");
+});
 
 it("writes days and months as people of the page's language do", () => {
   expect(day("2027-12-25T10:00:00Z", "fa")).toMatch(/۱۴۰۶/);

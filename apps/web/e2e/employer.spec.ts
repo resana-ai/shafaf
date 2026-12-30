@@ -9,25 +9,33 @@ test.describe("employers", () => {
     await expect(page.getByTestId("no-org")).toBeVisible();
   });
 
-  test("the page owner answers a review officially, and the reply goes through content review", async ({ page }) => {
+  test("the page owner answers a review officially, and the reply goes through content review", async ({
+    page,
+  }, info) => {
     await signIn(page, "negar", "/en/employer");
     await expect(page.getByRole("heading", { name: "My pages" })).toBeVisible();
     await page
       .getByRole("link", { name: /DigiNow/ })
       .first()
       .click();
-    await page.getByRole("link", { name: "Reviews and replies" }).first().click();
-    const first = page
-      .locator("li")
-      .filter({ has: page.getByTestId("reply-open") })
-      .first();
-    await expect(first).toBeVisible();
-    await first.getByTestId("reply-open").click();
-    await first
-      .getByLabel("Official reply")
-      .fill("Thank you for writing this. Since October pay is transferred on the fifth of each month.");
-    await first.getByRole("button", { name: "Send reply" }).click();
-    await expect(first.getByText(/In review|Published/)).toBeVisible();
+    // The account card itself includes "Reviews and replies". Wait for the
+    // company navigation, otherwise a fast second click reopens the overview.
+    await expect(page.getByRole("heading", { level: 1, name: "DigiNow" })).toBeVisible();
+    await page.getByRole("link", { name: "Reviews and replies", exact: true }).click();
+    // Answered entries leave the default queue. Pin a different seeded review
+    // for each browser, and keep its identity when the open button is replaced.
+    await page.getByRole("group", { name: "Reviews and replies" }).getByRole("link", { name: "All" }).click();
+    await page.waitForURL((url) => url.searchParams.get("status") === "all");
+    const index = ["desktop-fa", "mobile-fa", "desktop-en"].indexOf(info.project.name);
+    const id = await page.locator('main li > article[id^="rev_"]').nth(Math.max(index, 0)).getAttribute("id");
+    expect(id).toMatch(/^rev_[A-Za-z0-9_-]+$/);
+    const review = page.locator("main li").filter({ has: page.locator(`article[id="${id}"]`) });
+    await review.getByTestId("reply-open").click();
+    const message = "Thank you for writing this. Since October pay is transferred on the fifth of each month.";
+    await review.getByLabel("Official reply").fill(message);
+    await review.getByRole("button", { name: "Send reply" }).click();
+    await expect(review.getByText(/^(In review|Published)$/).first()).toBeVisible();
+    await expect(review).toContainText(message);
     // the author is never shown anywhere in the employer's view
     await expect(page.locator("main")).not.toContainText(/usr_|contributor/i);
   });
@@ -40,7 +48,9 @@ test.describe("employers", () => {
       .click();
     await page.getByRole("link", { name: "Page statistics" }).first().click();
     await expect(page.getByRole("link", { name: /Export CSV/ })).toBeVisible();
-    await expect(page.getByText(/Aggregate counts only/)).toBeVisible();
+    await expect(
+      page.getByText("We only count; nothing about authors or visitors is kept.", { exact: true }),
+    ).toBeVisible();
   });
 
   test("members and settings are owner-only", async ({ page }) => {
@@ -69,9 +79,14 @@ test.describe("employers", () => {
   test("a benchmark report: free coverage preview first, then the order", async ({ page }) => {
     await signIn(page, "karimi", "/en/employer/benchmarks/new");
     await page.getByLabel("Frontend Developer").check();
-    await page.getByLabel("Tehran").check();
+    const city = page.getByRole("checkbox", { name: "Tehran", exact: true }).and(page.locator('[id="l-city:tehran"]'));
+    await city.check();
+    await expect(city).toBeChecked();
+    await expect(page.getByTestId("order")).toBeDisabled();
     await page.getByTestId("coverage").click();
-    await expect(page.getByTestId("coverage-result")).toContainText(/With a number/);
+    await expect(page.getByTestId("coverage-result")).toContainText(/Has a figure: [1-9]/);
+    await expect(page.getByTestId("coverage-result")).toContainText("Frontend Developer");
+    await expect(page.getByTestId("coverage-result")).toContainText("Tehran");
     await page.getByTestId("order").click();
     await expect(page).toHaveURL(/\/employer\/benchmarks\/rpt_/);
     await expect(page.getByRole("heading", { name: "Report" })).toBeVisible();

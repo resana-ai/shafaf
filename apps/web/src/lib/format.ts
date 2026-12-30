@@ -171,8 +171,11 @@ export function bandText(value: string | null | undefined, locale: Locale): stri
   if (more)
     return locale === "fa" ? `بیش از ${digits(more[1]!, locale)}${unit(more[2])}` : `${more[1]}+${unit(more[2])}`;
   const less = /^<(\d+)(w|m|%)?$/.exec(value);
-  if (less)
-    return locale === "fa" ? `کمتر از ${digits(less[1]!, locale)}${unit(less[2])}` : `under ${less[1]}${unit(less[2])}`;
+  if (less) {
+    if (locale === "fa") return `کمتر از ${digits(less[1]!, locale)}${unit(less[2])}`;
+    const suffix = unit(less[2]);
+    return `under ${less[1]}${less[1] === "1" ? suffix.replace(/s$/, "") : suffix}`;
+  }
   const tail = /^(\d+)(w|m)\+$/.exec(value);
   if (tail)
     return locale === "fa"

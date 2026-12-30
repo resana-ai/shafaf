@@ -7,6 +7,7 @@ import { keepInternal } from "./lib/keep-internal";
 import { routing } from "./i18n/routing";
 
 const intl = createMiddleware(routing);
+const cardLocale = createMiddleware({ ...routing, localeCookie: false });
 
 /** Pages that need "Sign in with Resana" (paths without the locale prefix). */
 const PROTECTED = [/^\/(contribute|me|employer|console)(\/|$)/, /^\/salaries\/compare(\/|$)/];
@@ -21,6 +22,11 @@ export default function proxy(request: NextRequest) {
   // Private headers are supplied here, never taken from the browser. A stale
   // access cookie can survive until the API handles a nested page request.
   request.headers.delete("x-resana-return-to");
+  // The same public, cacheable card is shown in third-party frames. Preserve
+  // locale rewrites without changing the viewer's language or data settings.
+  if (/^\/embed\/salaries\/[^/]+\/[^/]+\/?$/.test(bare)) {
+    return keepInternal(cardLocale(request), request);
+  }
   // A private salary twin must resume on the visible URL, never its internal /p rewrite.
   const signedTwin = signedIn && TWINNED.some((pattern) => pattern.test(bare));
   if (signedTwin || PROTECTED.some((pattern) => pattern.test(bare))) {

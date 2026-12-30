@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import { once } from "node:events";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -56,19 +58,40 @@ test.describe("public pages", () => {
     await box.locator("summary").click();
     await expect(box.frameLocator("iframe").getByText(/toman/)).toBeVisible();
     await expect(box.locator("code")).toContainText("<iframe src=");
-    const card = await request.get("/en/embed/salaries/frontend-developer/tehran");
-    expect(card.headers()["x-frame-options"]).toBeUndefined();
-    expect(card.headers()["set-cookie"]).toBeUndefined();
+    for (const prefix of ["", "/en"]) {
+      const card = await request.get(`${prefix}/embed/salaries/frontend-developer/tehran`, {
+        headers: { "Save-Data": "on" },
+      });
+      expect(card.status()).toBe(200);
+      expect(card.headers()["x-frame-options"]).toBeUndefined();
+      expect(card.headers()["set-cookie"]).toBeUndefined();
+    }
+    const preference = await request.get("/en/salaries/frontend-developer/tehran", { headers: { "Save-Data": "on" } });
+    expect(preference.headers()["set-cookie"]).toContain("shafaf_low_data=1");
     expect((await request.get("/en/salaries/frontend-developer/tehran")).headers()["x-frame-options"]).toBe(
       "SAMEORIGIN",
     );
     expect((await request.get("/en/embed/salaries/no-such-role/tehran")).status()).toBe(404);
-    // a page of another origin
-    await page.goto("data:text/html,<p>blog</p>");
-    await page.setContent(
-      `<iframe src="${baseURL}/en/embed/salaries/frontend-developer/tehran?theme=light" width="480" height="230"></iframe>`,
-    );
-    await expect(page.frameLocator("iframe").getByText(/toman/)).toBeVisible();
+    // A real second HTTP origin, rather than an opaque data: document.
+    const child = new URL("/en/embed/salaries/frontend-developer/tehran?theme=light", baseURL);
+    const publisher = createServer((_req, res) => {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(
+        `<!doctype html><title>News</title><iframe title="Salary" src="${child.href}" width="480" height="230"></iframe>`,
+      );
+    });
+    publisher.listen(0, "127.0.0.1");
+    try {
+      await once(publisher, "listening");
+      const address = publisher.address();
+      if (!address || typeof address === "string") throw new Error("Expected an HTTP listener");
+      await page.goto(`http://127.0.0.1:${address.port}/article`);
+      expect(new URL(page.url()).origin).not.toBe(child.origin);
+      await expect(page.frameLocator("iframe").getByText(/toman/)).toBeVisible();
+    } finally {
+      publisher.close();
+      publisher.closeAllConnections();
+    }
   });
 
   test("a company page: rating, reviews with seasons only, interviews, salaries", async ({ page }) => {
@@ -91,10 +114,13 @@ test.describe("public pages", () => {
   test("the net/gross calculator is deterministic and shows the rule table version", async ({ page }) => {
     await page.goto("/en/calculator?amount=30000000&direction=gross_to_net&year=1405");
     await expect(page.getByTestId("calc-net")).toBeVisible();
-    await expect(page.getByText(/Rule table/)).toBeVisible();
+    const version = page.getByText(/Tax and insurance table of 1405, valid from/);
+    await expect(version).toBeVisible();
+    const edition = await version.innerText();
     const net = await page.getByTestId("calc-net").innerText();
     await page.reload();
     await expect(page.getByTestId("calc-net")).toHaveText(net);
+    await expect(version).toHaveText(edition, { useInnerText: true });
   });
 
   test("real value and currency calculators answer with a source and date", async ({ page }) => {
