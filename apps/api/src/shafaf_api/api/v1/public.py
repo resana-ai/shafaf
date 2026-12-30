@@ -15,7 +15,7 @@ from shafaf_api.i18n import request_language
 from shafaf_api.idempotency import IdempotentRoute
 from shafaf_api.ids import new_id
 from shafaf_api.models.public import RoleSuggestion
-from shafaf_api.ratelimit import check, ip_hash
+from shafaf_api.ratelimit import limit as rate_limit
 from shafaf_api.schemas.common import Strict
 from shafaf_api.security import MaybePrincipal, require_user
 from shafaf_api.services import guard, reference
@@ -26,16 +26,8 @@ from shafaf_common.taxonomy import FAMILIES, INDUSTRIES, TAXONOMY_VERSION, searc
 router = APIRouter(tags=["reference"], route_class=IdempotentRoute)
 
 
-async def _limit(request: Request, response: Response, category: str = "public_read") -> None:
-    await check(request, response, category, ip_hash(request))
-
-
-async def calc_limit(request: Request, response: Response) -> None:
-    await check(request, response, "calculator", ip_hash(request))
-
-
-Limited = Annotated[None, Depends(_limit)]
-CalcLimited = Annotated[None, Depends(calc_limit)]
+Limited = Annotated[None, Depends(rate_limit("public_read"))]
+CalcLimited = Annotated[None, Depends(rate_limit("calculator"))]
 
 
 @router.get("/roles", responses=problem_responses(*STANDARD_ERRORS))
@@ -294,10 +286,14 @@ async def webhook_event_types() -> dict[str, Any]:
 # --- reference data and calculators ----------------------------------------------------------------------
 
 
-@router.get("/reference/payroll-rules")
+@router.get("/reference/payroll-rules", responses=problem_responses(404, 422, 429))
 async def payroll_rules(
     session: PublicDB, _: CalcLimited, year: int | None = None
 ) -> dict[str, Any]:
+    """List rule versions for the requested Solar Hijri year. A missing ruleset returns 404.
+
+    نسخه‌های مقررات سال شمسی انتخاب‌شده را ببینید. اگر مقرراتی برای آن سال موجود نباشد، پاسخ ۴۰۴ است.
+    """
     rulesets = await reference.load_rulesets(session)
     if year is not None:
         rulesets = [r for r in rulesets if r.year == year]
@@ -308,13 +304,17 @@ async def payroll_rules(
     }
 
 
-@router.get("/reference/price-index")
+@router.get("/reference/price-index", responses=problem_responses(422, 429))
 async def price_index(
     session: PublicDB,
     _: CalcLimited,
     start: Annotated[str | None, Query(alias="from")] = None,
     to: str | None = None,
 ) -> dict[str, Any]:
+    """List approved monthly indices from `from` through `to` in Solar Hijri YYYY-MM order.
+
+    ماه‌های تأییدشده در بازه، از جمله ماه آغاز و پایان، به‌ترتیب زمانی برمی‌گردند. اگر داده‌ای موجود نباشد، فهرست خالی است.
+    """
     rows = await reference.price_series(session, start, to)
     return {
         "items": [
@@ -324,7 +324,7 @@ async def price_index(
     }
 
 
-@router.get("/reference/fx-rates")
+@router.get("/reference/fx-rates", responses=problem_responses(404, 422, 429))
 async def fx_rates(
     session: PublicDB,
     _: CalcLimited,
@@ -332,6 +332,10 @@ async def fx_rates(
     on: Annotated[date | None, Query(alias="date")] = None,
     kind: Literal["official", "market"] = "market",
 ) -> dict[str, Any]:
+    """Return the latest rate on or before `date`. A gap longer than seven days returns 404.
+
+    آخرین نرخ تا تاریخ درخواستی را ببینید. اگر بیش از هفت روز از آخرین نرخ گذشته باشد، پاسخ ۴۰۴ است.
+    """
     row = await reference.fx_lookup(session, pair, on or jalali_today(clock.now()), kind)
     return {
         "pair": row.pair,

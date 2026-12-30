@@ -156,13 +156,9 @@ async def test_benchmark_depth_follows_the_token_owner(
     )
 
 
-async def test_company_assistant_rechecks_contributors_and_sources_after_withdrawal(
-    mcp: Mcp,
-    world: dict[str, Any],
-    sessionmaker: Any,
-) -> None:
+async def publish_cited_summary(world: dict[str, Any], sessionmaker: Any) -> None:
+    """Six contributors keep the minimum author count intact after one withdrawal."""
     from shafaf_api import clock
-    from shafaf_api.db import system_session
     from shafaf_api.models.content import Review
     from shafaf_api.models.employer import SummaryText
     from shafaf_api.models.public import Company
@@ -197,6 +193,16 @@ async def test_company_assistant_rechecks_contributors_and_sources_after_withdra
         )
         company = await session.get(Company, cid)
         company.rating_cache = {"overall": 4.7, "review_count": 6}
+
+
+async def test_company_assistant_rechecks_contributors_and_sources_after_withdrawal(
+    mcp: Mcp,
+    world: dict[str, Any],
+    sessionmaker: Any,
+) -> None:
+    from shafaf_api.models.content import Review
+
+    await publish_cited_summary(world, sessionmaker)
     mcp.act()
 
     async def read() -> dict[str, Any]:

@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import Field, field_validator
-from sqlalchemy import any_, func, or_, select
+from sqlalchemy import any_, func, or_, select, update
 
 from shafaf_api import clock
 from shafaf_api.concurrency import set_etag
@@ -14,6 +14,7 @@ from shafaf_api.errors import STANDARD_ERRORS, Problem, problem_responses
 from shafaf_api.idempotency import IdempotentRoute
 from shafaf_api.listing import count
 from shafaf_api.models.content import EmployerResponse, InterviewExperience, Review
+from shafaf_api.models.employer import SummaryText
 from shafaf_api.models.public import Company
 from shafaf_api.pagination import Cursor, Limit, Page, decode_keyset, encode_keyset
 from shafaf_api.ratelimit import check, ip_hash
@@ -188,13 +189,33 @@ async def summary(slug: str, session: PublicDB, _: Limited) -> Any:
     }
 
 
-@router.post("/companies/{slug}/summary/report", status_code=202)
+@router.post(
+    "/companies/{slug}/summary/report",
+    status_code=202,
+    responses=problem_responses(*STANDARD_ERRORS),
+)
 async def report_summary_error(slug: str, session: PublicDB, principal: Writer) -> dict[str, str]:
+    """Report an error in the current public summary. If it is no longer visible, the response is 404.
+
+    خطای خلاصه‌ی عمومی شرکت را گزارش کنید. اگر خلاصه دیگر قابل نمایش نباشد، درخواست با پاسخ ۴۰۴ رد می‌شود.
+    """
     company, _redirect = await _company(session, slug)
     row = await company_service.current_summary(session, company.id) if company else None
     if row is not None:
-        row.error_reports += 1
-    return {"status": "received"}
+        # Increment in the database so two reports cannot overwrite each other.
+        reported = await session.scalar(
+            update(SummaryText)
+            .where(
+                SummaryText.id == row.id,
+                SummaryText.company_id == row.company_id,
+                SummaryText.status == "current",
+            )
+            .values(error_reports=SummaryText.error_reports + 1)
+            .returning(SummaryText.id)
+        )
+        if reported is not None:
+            return {"status": "received"}
+    raise Problem(404, "summary-not-found", "No public summary for this company")
 
 
 @router.get("/companies/{slug}/salaries", responses=problem_responses(*STANDARD_ERRORS, 301))
@@ -459,7 +480,7 @@ async def get_review(review_id: str, session: PublicDB, _: Limited) -> dict[str,
     }
 
 
-@router.patch("/reviews/{review_id}", responses=problem_responses(*STANDARD_ERRORS))
+@router.patch("/reviews/{review_id}", responses=problem_responses(*STANDARD_ERRORS, 412, 428))
 async def edit_review(
     review_id: str,
     body: content_service.ReviewPatch,
@@ -469,7 +490,13 @@ async def edit_review(
     principal: Writer,
     if_match: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
-    """Edit within 90 days of publication (``If-Match``): the earlier text stays public until the edit is approved."""
+    """Edit within 90 days of publication. The earlier text stays public until approval.
+
+    Send the current version in `If-Match`. A missing header returns 428 and a stale version returns 412.
+
+    تا ۹۰ روز پس از انتشار می‌توانید نظر را ویرایش کنید. نسخه‌ی فعلی را در `If-Match` بفرستید.
+    اگر این سرآیند را نفرستید پاسخ ۴۲۸ و اگر نسخه قدیمی باشد پاسخ ۴۱۲ است.
+    """
     if if_match is None:
         raise Problem(428, "precondition-required", "If-Match header required")
     review = await content_service.edit_review(
@@ -478,7 +505,7 @@ async def edit_review(
         user_id=principal.sub,
         review_id=review_id,
         body=body,
-        if_match=int(if_match.strip('"').removeprefix("W/").strip('"') or 0),
+        if_match=if_match,
     )
     set_etag(response, review.version)
     return content_service.own_view(review)
@@ -675,7 +702,7 @@ class InterviewPatch(Strict):
         return None if value is None else content_service.validate_questions(value)
 
 
-@router.patch("/interviews/{interview_id}", responses=problem_responses(*STANDARD_ERRORS))
+@router.patch("/interviews/{interview_id}", responses=problem_responses(*STANDARD_ERRORS, 412, 428))
 async def edit_interview(
     interview_id: str,
     body: InterviewPatch,
@@ -687,8 +714,10 @@ async def edit_interview(
 ) -> dict[str, Any]:
     """Edit an interview you own with `If-Match`. The entry returns to private review.
 
-    Read the version from `GET /v1/me/contributions`. A stale version returns 412.
+    Read the version from `GET /v1/me/contributions`. A missing header returns 428 and a stale version returns 412.
     Submit up to ten questions of 5–600 characters each, without personal details.
+
+    نسخه‌ی فعلی تجربه‌ی مصاحبه را در `If-Match` بفرستید. اگر این سرآیند را نفرستید پاسخ ۴۲۸ و اگر نسخه قدیمی باشد پاسخ ۴۱۲ است.
     """
     if if_match is None:
         raise Problem(428, "precondition-required", "If-Match header required")

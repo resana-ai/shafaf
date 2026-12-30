@@ -14,6 +14,7 @@ from sqlalchemy import Select, and_, false, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shafaf_api import clock
+from shafaf_api.concurrency import etag
 from shafaf_api.domain.seasons import season_label, season_of
 from shafaf_api.errors import Problem
 from shafaf_api.ids import new_id
@@ -579,11 +580,12 @@ async def edit_review(
     user_id: str,
     review_id: str,
     body: ReviewPatch,
-    if_match: int,
+    if_match: str,
 ) -> Review:
     review = await owned(session, contributors, user_id, review_id, "review")
     assert isinstance(review, Review)  # noqa: S101
-    if review.version != if_match:
+    # Compare the exact tag only after locking the author's own review.
+    if if_match != etag(review.version):
         raise Problem(412, "version-conflict", "Resource changed", current_version=review.version)
     if review.status == "published" and not editable(review):
         raise Problem(409, "edit-window-closed", "The edit window of 90 days has closed")

@@ -66,6 +66,10 @@ TITLES: dict[str, dict[str, str]] = {
     "report-not-ready": {"fa": "گزارش هنوز آماده نیست", "en": "The report is not ready"},
     "role-not-found": {"fa": "نقش پیدا نشد", "en": "Role not found"},
     "company-not-found": {"fa": "شرکت پیدا نشد", "en": "Company not found"},
+    "summary-not-found": {
+        "fa": "خلاصه‌ی عمومی این شرکت در دسترس نیست",
+        "en": "No public summary for this company",
+    },
     "ruleset-unavailable": {
         "fa": "جدول مالیات و بیمه‌ی این سال هنوز نیامده است",
         "en": "No payroll ruleset for this year",

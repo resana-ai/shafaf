@@ -682,14 +682,17 @@ async def decide_claim(
 
 
 @router.get("/ops/price-index", responses=problem_responses(*STANDARD_ERRORS))
-async def list_price_index(session: OpsDB, principal: Reference, limit: int = 24) -> dict[str, Any]:
-    """Every month with its state, so the second person can approve what the first entered."""
+async def list_price_index(
+    session: OpsDB, principal: Reference, limit: Annotated[int, Query(ge=1, le=120)] = 24
+) -> dict[str, Any]:
+    """List up to 120 months, newest first, with each month's approval state. The default is 24.
+
+    وضعیت تأیید شاخص را از جدیدترین ماه ببینید. پیش‌فرض ۲۴ ماه و حداکثر ۱۲۰ ماه است.
+    """
     from shafaf_api.models.stats import PriceIndex
 
     rows = (
-        await session.scalars(
-            select(PriceIndex).order_by(PriceIndex.month.desc()).limit(min(limit, 120))
-        )
+        await session.scalars(select(PriceIndex).order_by(PriceIndex.month.desc()).limit(limit))
     ).all()
     return {
         "items": [
@@ -708,15 +711,19 @@ async def list_price_index(session: OpsDB, principal: Reference, limit: int = 24
 
 @router.get("/ops/aggregates", responses=problem_responses(*STANDARD_ERRORS))
 async def list_aggregate_versions(
-    session: OpsDB, principal: Reference, limit: int = 20
+    session: OpsDB, principal: Reference, limit: Annotated[int, Query(ge=1, le=100)] = 20
 ) -> dict[str, Any]:
+    """List up to 100 aggregate versions, newest first. The default is 20.
+
+    نسخه‌های آمار تجمیعی را از جدیدترین نسخه ببینید. پیش‌فرض ۲۰ نسخه و حداکثر ۱۰۰ نسخه است.
+    """
     from shafaf_api.models.stats import AggregateVersion
 
     rows = (
         await session.scalars(
             select(AggregateVersion)
-            .order_by(AggregateVersion.published_at.desc())
-            .limit(min(limit, 100))
+            .order_by(AggregateVersion.published_at.desc(), AggregateVersion.version.desc())
+            .limit(limit)
         )
     ).all()
     return {

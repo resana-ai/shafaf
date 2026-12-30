@@ -24,7 +24,7 @@ from shafaf_api.models.employer import EmployerAccount
 from shafaf_api.models.public import Company
 
 from .test_agent_actions import sees_tools
-from .test_mcp_and_calculators import Mcp, mcp  # noqa: F401 - fixture
+from .test_mcp_and_calculators import Mcp, mcp, publish_cited_summary  # noqa: F401 - fixture
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -53,7 +53,7 @@ STEPS: list[tuple[str, dict[str, Any], str]] = [
     ("convert_currency", {"amount_foreign": 500, "on": "2026-12-07"}, ""),
     ("get_exchange_rate", {"date": "2026-12-07"}, ""),
     ("get_company_ratings", {"slug": "$slug"}, ""),
-    ("get_company_summary", {"slug": "$slug"}, ""),
+    ("get_company_summary", {"slug": "$summary_company"}, ""),
     ("get_company_salaries", {"slug": "$slug"}, ""),
     ("list_company_reviews", {"slug": "$slug"}, ""),
     ("get_review", {"review_id": "$review"}, ""),
@@ -61,7 +61,7 @@ STEPS: list[tuple[str, dict[str, Any], str]] = [
     ("get_interview_statistics", {"slug": "$slug"}, ""),
     ("check_review_text", {"pros": REVIEW["pros"], "cons": REVIEW["cons"]}, ""),
     ("report_content", {"target_type": "review", "target_id": "$review", "reason": "spam"}, ""),
-    ("report_wrong_summary", {"slug": "$slug"}, ""),
+    ("report_wrong_summary", {"slug": "$summary_company"}, ""),
     ("suggest_company", {"name_fa": "نوآوران", "city": "تهران"}, ""),
     ("suggest_role", {"title": "مهندس داده"}, ""),
     ("check_salary_report", {**PAY, "net_toman": 45_000_000}, ""),
@@ -185,6 +185,8 @@ async def test_every_tool_reaches_its_route_with_valid_values(
     await moderate(client, ok)
     await go_live(sessionmaker, platform)
     known: dict[str, Any] = {"slug": slug, "company": company, "role": role}
+    await publish_cited_summary(world, sessionmaker)
+    known["summary_company"] = world["slugs"]["DigiNow"]
     known["review"] = (await events(sessionmaker, "shafaf.review.published"))[0]["data"][
         "review_id"
     ]
