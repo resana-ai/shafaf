@@ -195,7 +195,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Payroll Rules */
+        /**
+         * Payroll Rules
+         * @description List rule versions for the requested Solar Hijri year. A missing ruleset returns 404.
+         *
+         *     نسخه‌های مقررات سال شمسی انتخاب‌شده را ببینید. اگر مقرراتی برای آن سال موجود نباشد، پاسخ ۴۰۴ است.
+         */
         get: operations["payroll_rules"];
         put?: never;
         post?: never;
@@ -212,7 +217,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Price Index */
+        /**
+         * Price Index
+         * @description List approved monthly indices from `from` through `to` in Solar Hijri YYYY-MM order.
+         *
+         *     ماه‌های تأییدشده در بازه، از جمله ماه آغاز و پایان، به‌ترتیب زمانی برمی‌گردند. اگر داده‌ای موجود نباشد، فهرست خالی است.
+         */
         get: operations["price_index"];
         put?: never;
         post?: never;
@@ -229,7 +239,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Fx Rates */
+        /**
+         * Fx Rates
+         * @description Return the latest rate on or before `date`. A gap longer than seven days returns 404.
+         *
+         *     آخرین نرخ تا تاریخ درخواستی را ببینید. اگر بیش از هفت روز از آخرین نرخ گذشته باشد، پاسخ ۴۰۴ است.
+         */
         get: operations["fx_rates"];
         put?: never;
         post?: never;
@@ -789,7 +804,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Report Summary Error */
+        /**
+         * Report Summary Error
+         * @description Report an error in the current public summary. If it is no longer visible, the response is 404.
+         *
+         *     خطای خلاصه‌ی عمومی شرکت را گزارش کنید. اگر خلاصه دیگر قابل نمایش نباشد، درخواست با پاسخ ۴۰۴ رد می‌شود.
+         */
         post: operations["report_summary_error"];
         delete?: never;
         options?: never;
@@ -893,7 +913,12 @@ export interface paths {
         head?: never;
         /**
          * Edit Review
-         * @description Edit within 90 days of publication (``If-Match``): the earlier text stays public until the edit is approved.
+         * @description Edit within 90 days of publication. The earlier text stays public until approval.
+         *
+         *     Send the current version in `If-Match`. A missing header returns 428 and a stale version returns 412.
+         *
+         *     تا ۹۰ روز پس از انتشار می‌توانید نظر را ویرایش کنید. نسخه‌ی فعلی را در `If-Match` بفرستید.
+         *     اگر این سرآیند را نفرستید پاسخ ۴۲۸ و اگر نسخه قدیمی باشد پاسخ ۴۱۲ است.
          */
         patch: operations["edit_review"];
         trace?: never;
@@ -970,8 +995,10 @@ export interface paths {
          * Edit Interview
          * @description Edit an interview you own with `If-Match`. The entry returns to private review.
          *
-         *     Read the version from `GET /v1/me/contributions`. A stale version returns 412.
+         *     Read the version from `GET /v1/me/contributions`. A missing header returns 428 and a stale version returns 412.
          *     Submit up to ten questions of 5–600 characters each, without personal details.
+         *
+         *     نسخه‌ی فعلی تجربه‌ی مصاحبه را در `If-Match` بفرستید. اگر این سرآیند را نفرستید پاسخ ۴۲۸ و اگر نسخه قدیمی باشد پاسخ ۴۱۲ است.
          */
         patch: operations["edit_interview"];
         trace?: never;
@@ -1358,7 +1385,9 @@ export interface paths {
         };
         /**
          * List Price Index
-         * @description Every month with its state, so the second person can approve what the first entered.
+         * @description List up to 120 months, newest first, with each month's approval state. The default is 24.
+         *
+         *     وضعیت تأیید شاخص را از جدیدترین ماه ببینید. پیش‌فرض ۲۴ ماه و حداکثر ۱۲۰ ماه است.
          */
         get: operations["list_price_index"];
         put?: never;
@@ -1377,7 +1406,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Aggregate Versions */
+        /**
+         * List Aggregate Versions
+         * @description List up to 100 aggregate versions, newest first. The default is 20.
+         *
+         *     نسخه‌های آمار تجمیعی را از جدیدترین نسخه ببینید. پیش‌فرض ۲۰ نسخه و حداکثر ۱۰۰ نسخه است.
+         */
         get: operations["list_aggregate_versions"];
         put?: never;
         post?: never;
@@ -1979,11 +2013,6 @@ export interface components {
             /** On */
             on?: string | null;
         };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
         /** InterviewIn */
         InterviewIn: {
             /** Role Id */
@@ -2463,19 +2492,6 @@ export interface components {
             /** Evidence Refs */
             evidence_refs?: string[];
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
-        };
         /** ValidationIssue */
         ValidationIssue: {
             /** Loc */
@@ -2499,7 +2515,6 @@ export interface operations {
             query?: {
                 q?: string | null;
                 limit?: number;
-                category?: string;
             };
             header?: never;
             path?: never;
@@ -2585,9 +2600,7 @@ export interface operations {
     };
     get_role: {
         parameters: {
-            query?: {
-                category?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 role_id: string;
@@ -2676,7 +2689,6 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                category?: string;
             };
             header?: never;
             path?: never;
@@ -2762,9 +2774,7 @@ export interface operations {
     };
     industries: {
         parameters: {
-            query?: {
-                category?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -2780,24 +2790,13 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
     methodology: {
         parameters: {
-            query?: {
-                category?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -2813,15 +2812,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3031,9 +3021,7 @@ export interface operations {
     };
     transparency: {
         parameters: {
-            query?: {
-                category?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -3049,15 +3037,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3106,13 +3085,31 @@ export interface operations {
                     };
                 };
             };
-            /** @description Validation Error */
+            /** @description Not found, or not visible to the caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Invalid input, or an Idempotency-Key reused with a different body */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Too many requests (see Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -3140,13 +3137,22 @@ export interface operations {
                     };
                 };
             };
-            /** @description Validation Error */
+            /** @description Invalid input, or an Idempotency-Key reused with a different body */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Too many requests (see Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -3175,13 +3181,31 @@ export interface operations {
                     };
                 };
             };
-            /** @description Validation Error */
+            /** @description Not found, or not visible to the caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Invalid input, or an Idempotency-Key reused with a different body */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Too many requests (see Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -6059,13 +6083,67 @@ export interface operations {
                     };
                 };
             };
-            /** @description Validation Error */
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Missing scope or relation in the organisation (X-Resana-Org) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not found, or not visible to the caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Invalid input, or an Idempotency-Key reused with a different body */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Too many requests (see Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -6809,8 +6887,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description If-Match does not match the current ETag */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description Invalid input, or an Idempotency-Key reused with a different body */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description If-Match is required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7555,8 +7651,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description If-Match does not match the current ETag */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description Invalid input, or an Idempotency-Key reused with a different body */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description If-Match is required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };

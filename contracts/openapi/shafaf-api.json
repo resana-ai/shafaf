@@ -44,16 +44,6 @@
               "default": 200,
               "title": "Limit"
             }
-          },
-          {
-            "name": "category",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "public_read",
-              "title": "Category"
-            }
           }
         ],
         "responses": {
@@ -157,16 +147,6 @@
             "schema": {
               "type": "string",
               "title": "Role Id"
-            }
-          },
-          {
-            "name": "category",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "public_read",
-              "title": "Category"
             }
           }
         ],
@@ -274,16 +254,6 @@
               "default": "",
               "title": "Q"
             }
-          },
-          {
-            "name": "category",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "public_read",
-              "title": "Category"
-            }
           }
         ],
         "responses": {
@@ -379,37 +349,15 @@
         ],
         "summary": "Industries",
         "operationId": "industries",
-        "parameters": [
-          {
-            "name": "category",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "public_read",
-              "title": "Category"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
                   "additionalProperties": true,
+                  "type": "object",
                   "title": "Response Industries"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -424,37 +372,15 @@
         ],
         "summary": "Methodology",
         "operationId": "methodology",
-        "parameters": [
-          {
-            "name": "category",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "public_read",
-              "title": "Category"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
                   "additionalProperties": true,
+                  "type": "object",
                   "title": "Response Methodology"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -730,37 +656,15 @@
         "summary": "Transparency",
         "description": "The quarterly transparency counts: what was received, decided and removed, by reason (spec §3).\nCounts only: no text, no author, no requester.",
         "operationId": "transparency",
-        "parameters": [
-          {
-            "name": "category",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "public_read",
-              "title": "Category"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
                   "additionalProperties": true,
+                  "type": "object",
                   "title": "Response Transparency"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -797,6 +701,7 @@
           "reference"
         ],
         "summary": "Payroll Rules",
+        "description": "List rule versions for the requested Solar Hijri year. A missing ruleset returns 404.\n\nنسخه‌های مقررات سال شمسی انتخاب‌شده را ببینید. اگر مقرراتی برای آن سال موجود نباشد، پاسخ ۴۰۴ است.",
         "operationId": "payroll_rules",
         "parameters": [
           {
@@ -829,12 +734,32 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "404": {
+            "description": "Not found, or not visible to the caller",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, or an Idempotency-Key reused with a different body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (see Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -848,6 +773,7 @@
           "reference"
         ],
         "summary": "Price Index",
+        "description": "List approved monthly indices from `from` through `to` in Solar Hijri YYYY-MM order.\n\nماه‌های تأییدشده در بازه، از جمله ماه آغاز و پایان، به‌ترتیب زمانی برمی‌گردند. اگر داده‌ای موجود نباشد، فهرست خالی است.",
         "operationId": "price_index",
         "parameters": [
           {
@@ -897,11 +823,21 @@
             }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Invalid input, or an Idempotency-Key reused with a different body",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (see Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -915,6 +851,7 @@
           "reference"
         ],
         "summary": "Fx Rates",
+        "description": "Return the latest rate on or before `date`. A gap longer than seven days returns 404.\n\nآخرین نرخ تا تاریخ درخواستی را ببینید. اگر بیش از هفت روز از آخرین نرخ گذشته باشد، پاسخ ۴۰۴ است.",
         "operationId": "fx_rates",
         "parameters": [
           {
@@ -972,12 +909,32 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "404": {
+            "description": "Not found, or not visible to the caller",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, or an Idempotency-Key reused with a different body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (see Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -5241,6 +5198,7 @@
           "companies"
         ],
         "summary": "Report Summary Error",
+        "description": "Report an error in the current public summary. If it is no longer visible, the response is 404.\n\nخطای خلاصه‌ی عمومی شرکت را گزارش کنید. اگر خلاصه دیگر قابل نمایش نباشد، درخواست با پاسخ ۴۰۴ رد می‌شود.",
         "operationId": "report_summary_error",
         "security": [
           {
@@ -5291,12 +5249,72 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "400": {
+            "description": "Bad request",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing scope or relation in the organisation (X-Resana-Org)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not visible to the caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, or an Idempotency-Key reused with a different body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (see Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -6223,7 +6241,7 @@
           "companies"
         ],
         "summary": "Edit Review",
-        "description": "Edit within 90 days of publication (``If-Match``): the earlier text stays public until the edit is approved.",
+        "description": "Edit within 90 days of publication. The earlier text stays public until approval.\n\nSend the current version in `If-Match`. A missing header returns 428 and a stale version returns 412.\n\nتا ۹۰ روز پس از انتشار می‌توانید نظر را ویرایش کنید. نسخه‌ی فعلی را در `If-Match` بفرستید.\nاگر این سرآیند را نفرستید پاسخ ۴۲۸ و اگر نسخه قدیمی باشد پاسخ ۴۱۲ است.",
         "operationId": "edit_review",
         "security": [
           {
@@ -6360,6 +6378,26 @@
           },
           "429": {
             "description": "Too many requests (see Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "If-Match does not match the current ETag",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match is required",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7306,7 +7344,7 @@
           "companies"
         ],
         "summary": "Edit Interview",
-        "description": "Edit an interview you own with `If-Match`. The entry returns to private review.\n\nRead the version from `GET /v1/me/contributions`. A stale version returns 412.\nSubmit up to ten questions of 5–600 characters each, without personal details.",
+        "description": "Edit an interview you own with `If-Match`. The entry returns to private review.\n\nRead the version from `GET /v1/me/contributions`. A missing header returns 428 and a stale version returns 412.\nSubmit up to ten questions of 5–600 characters each, without personal details.\n\nنسخه‌ی فعلی تجربه‌ی مصاحبه را در `If-Match` بفرستید. اگر این سرآیند را نفرستید پاسخ ۴۲۸ و اگر نسخه قدیمی باشد پاسخ ۴۱۲ است.",
         "operationId": "edit_interview",
         "security": [
           {
@@ -7443,6 +7481,26 @@
           },
           "429": {
             "description": "Too many requests (see Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "If-Match does not match the current ETag",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match is required",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10253,7 +10311,7 @@
           "moderation"
         ],
         "summary": "List Price Index",
-        "description": "Every month with its state, so the second person can approve what the first entered.",
+        "description": "List up to 120 months, newest first, with each month's approval state. The default is 24.\n\nوضعیت تأیید شاخص را از جدیدترین ماه ببینید. پیش‌فرض ۲۴ ماه و حداکثر ۱۲۰ ماه است.",
         "operationId": "list_price_index",
         "security": [
           {
@@ -10267,6 +10325,8 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 120,
+              "minimum": 1,
               "default": 24,
               "title": "Limit"
             }
@@ -10508,6 +10568,7 @@
           "moderation"
         ],
         "summary": "List Aggregate Versions",
+        "description": "List up to 100 aggregate versions, newest first. The default is 20.\n\nنسخه‌های آمار تجمیعی را از جدیدترین نسخه ببینید. پیش‌فرض ۲۰ نسخه و حداکثر ۱۰۰ نسخه است.",
         "operationId": "list_aggregate_versions",
         "security": [
           {
@@ -10521,6 +10582,8 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
               "default": 20,
               "title": "Limit"
             }
@@ -14729,19 +14792,6 @@
         ],
         "title": "FxIn"
       },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "type": "array",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "title": "HTTPValidationError"
-      },
       "InterviewIn": {
         "properties": {
           "role_id": {
@@ -16342,46 +16392,6 @@
           "statement"
         ],
         "title": "TakedownIn"
-      },
-      "ValidationError": {
-        "properties": {
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Location"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Message"
-          },
-          "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
-          }
-        },
-        "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError"
       },
       "ValidationIssue": {
         "properties": {
