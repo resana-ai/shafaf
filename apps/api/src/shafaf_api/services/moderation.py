@@ -204,7 +204,7 @@ async def record_result(
     if job is None or job.status == "done":
         return None
     job.status, job.result = "done", {k: v for k, v in result.items() if k != "texts"}
-    if target is None or target.status in {"withdrawn", "removed"}:
+    if target is None or target.status in {"withdrawn", "removed", "deleted"}:
         return None
     verdict = result.get("decision", "human")
     risk = str(result.get("risk_level", "medium"))
@@ -481,6 +481,8 @@ async def decide_case(
         raise Problem(404, "not-found", "The content is gone")
     if target.status == "withdrawn":
         raise invalid_transition("withdrawn", decision)
+    if target.status == "deleted" and case.queue in {"review", "edit"}:
+        raise invalid_transition("deleted", decision)
     published = (
         getattr(target, "status", "") in {"published", "hidden_interim"}
         and case.target_type != "response"

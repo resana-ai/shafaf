@@ -318,9 +318,14 @@ def jalali_today_gregorian() -> Any:
 
 
 async def get_owned(
-    session: AsyncSession, contributors: Contributors, user_id: str, submission_id: str
+    session: AsyncSession,
+    contributors: Contributors,
+    user_id: str,
+    submission_id: str,
+    *,
+    for_update: bool = False,
 ) -> SalarySubmission:
-    row = await session.get(SalarySubmission, submission_id)
+    row = await session.get(SalarySubmission, submission_id, with_for_update=for_update)
     if (
         row is None
         or row.contributor_hash != contributors.hash(user_id, "salary")

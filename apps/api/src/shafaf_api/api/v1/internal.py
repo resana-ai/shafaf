@@ -16,7 +16,7 @@ from pydantic import Field
 from sqlalchemy import delete, select, update
 
 from shafaf_api import clock
-from shafaf_api.db import system_session
+from shafaf_api.db import PUBLIC, system_session
 from shafaf_api.deps import ContributorsDep, PlatformDep, SettingsDep
 from shafaf_api.errors import Problem
 from shafaf_api.models.content import InterviewExperience, Review
@@ -34,7 +34,7 @@ from shafaf_api.models.stats import (
 from shafaf_api.schemas.common import Strict
 from shafaf_api.security import Internal
 from shafaf_api.services import aggregates, moderation, reference, takedown
-from shafaf_api.services.common import audit, emit
+from shafaf_api.services.common import advisory_lock, audit, emit
 from shafaf_api.services.notify import deliver
 from shafaf_common.crypto import derive_key
 
@@ -374,17 +374,15 @@ async def put_advertised(
 ) -> dict[str, Any]:
     """One row per job; the same company, role and range within 30 days counts once."""
     async with sessions(request) as session:
+        await advisory_lock(session, "advertised-job", job_ref)
         existing = await session.get(AdvertisedSalary, job_ref)
-        duplicate = await session.scalar(
-            select(__import__("sqlalchemy").func.count())
-            .select_from(AdvertisedSalary)
-            .where(
-                AdvertisedSalary.dedupe_key == body.dedupe_key,
-                AdvertisedSalary.job_ref != job_ref,
-                AdvertisedSalary.counted.is_(True),
-                AdvertisedSalary.created_at > clock.now() - timedelta(days=30),
-            )
-        )
+        if existing is not None and body.version < existing.version:
+            return {"job_ref": job_ref, "counted": existing.counted}
+        keys = {body.dedupe_key}
+        if existing is not None:
+            keys.add(existing.dedupe_key)
+        for key in sorted(keys):
+            await advisory_lock(session, "advertised-range", key)
         values = dict(
             role_id=body.role_id,
             location=body.location,
@@ -400,11 +398,44 @@ async def put_advertised(
             version=body.version,
         )
         if existing is None:
-            session.add(AdvertisedSalary(job_ref=job_ref, counted=not duplicate, **values))
-        elif body.version >= existing.version:
+            duplicate = await session.scalar(
+                select(AdvertisedSalary.job_ref)
+                .where(
+                    AdvertisedSalary.dedupe_key == body.dedupe_key,
+                    AdvertisedSalary.counted.is_(True),
+                    AdvertisedSalary.created_at > clock.now() - timedelta(days=30),
+                )
+                .limit(1)
+            )
+            existing = AdvertisedSalary(job_ref=job_ref, counted=duplicate is None, **values)
+            session.add(existing)
+        else:
+            # Another job can have changed the representative while we waited for its group.
+            await session.refresh(existing)
             for key, value in values.items():
                 setattr(existing, key, value)
-        return {"job_ref": job_ref, "counted": not duplicate}
+            if len(keys) > 1:
+                # If the representative moves, its former duplicate can now stand on its own.
+                # Reapply the posting-date rule to both groups, including older windows.
+                await session.flush()
+                for key in keys:
+                    rows = await session.scalars(
+                        select(AdvertisedSalary)
+                        .where(AdvertisedSalary.dedupe_key == key)
+                        .order_by(
+                            AdvertisedSalary.created_at,
+                            # Keep the incumbent ahead of a revised job with the same timestamp.
+                            AdvertisedSalary.job_ref == job_ref,
+                            AdvertisedSalary.counted.desc(),
+                            AdvertisedSalary.job_ref,
+                        )
+                    )
+                    next_start = None
+                    for row in rows:
+                        row.counted = next_start is None or row.created_at >= next_start
+                        if row.counted:
+                            next_start = row.created_at + timedelta(days=30)
+        return {"job_ref": job_ref, "counted": existing.counted}
 
 
 @router.post("/advertised-salaries/{job_ref}/closed")
@@ -473,6 +504,7 @@ async def recent_content(request: Request, _: Internal, hours: int = 72) -> dict
         rows = (
             await session.scalars(
                 select(Review).where(
+                    Review.tenant_id == PUBLIC,
                     Review.created_at >= since,
                     Review.status.in_(("pending_moderation", "scheduled", "published")),
                 )
@@ -503,23 +535,71 @@ class WaveIn(Strict):
 @router.post("/moderation/waves")
 async def report_wave(body: WaveIn, request: Request, _: Internal) -> dict[str, Any]:
     """A coordinated wave: every review of it goes back to the human queue together."""
+    ids = sorted(set(body.review_ids))
+    if len(ids) < 2:
+        raise Problem(422, "validation-error", "At least two different reviews are required")
     async with sessions(request) as session:
+        # Scans overlap for up to 72 hours. Lock in a stable order so simultaneous
+        # reports for the same group see the first transaction's decision.
+        reviews = (
+            await session.scalars(
+                select(Review)
+                .where(
+                    Review.tenant_id == PUBLIC,
+                    Review.company_id == body.company_id,
+                    Review.id.in_(ids),
+                )
+                .order_by(Review.id)
+                .with_for_update()
+            )
+        ).all()
+        if len(reviews) != len(ids):
+            raise Problem(404, "not-found", "Review group not found")
+        versions = {review.id: review.version for review in reviews}
+        previous = await session.scalars(
+            select(ModerationCase)
+            .where(
+                ModerationCase.tenant_id == PUBLIC,
+                ModerationCase.target_type == "review",
+                ModerationCase.target_id.in_(ids),
+                ModerationCase.queue == "wave",
+                ModerationCase.signals.contains({"wave_review_ids": ids}),
+            )
+            .order_by(ModerationCase.created_at.desc(), ModerationCase.id.desc())
+        )
+        for prior in previous:
+            if set(prior.signals["wave_review_ids"]) != set(ids):
+                continue
+            # Before the worker sent revision information only the IDs were available.
+            old = prior.signals.get("wave_versions", dict.fromkeys(ids, 1))
+            if (
+                old == versions
+                and prior.signals.get("wave_company_id", body.company_id) == body.company_id
+            ):
+                return {"case_id": prior.id, "held": 0}
+        if any(
+            review.status not in {"scheduled", "pending_moderation", "published"}
+            for review in reviews
+        ):
+            raise Problem(409, "invalid-transition", "Review group is no longer available")
         job = ModerationJob(
             id=__import__("shafaf_api.ids", fromlist=["new_id"]).new_id("mjb"),
             target_type="review",
-            target_id=body.review_ids[0],
+            target_id=ids[0],
             kind="wave",
             status="done",
             priority=1,
-            tenant_id="public",
+            tenant_id=PUBLIC,
         )
         session.add(job)
         case = moderation.new_case(
             job,
             {
-                "categories": ["wave"],
-                "wave_review_ids": body.review_ids,
                 **body.signals,
+                "categories": ["wave"],
+                "wave_review_ids": ids,
+                "wave_company_id": body.company_id,
+                "wave_versions": versions,
                 "ai_unavailable": False,
             },
             "high",
@@ -527,9 +607,8 @@ async def report_wave(body: WaveIn, request: Request, _: Internal) -> dict[str, 
         )
         session.add(case)
         moved = 0
-        for review_id in body.review_ids:
-            review = await session.get(Review, review_id)
-            if review is not None and review.status in {"scheduled", "pending_moderation"}:
+        for review in reviews:
+            if review.status in {"scheduled", "pending_moderation"}:
                 review.status = "pending_moderation"
                 moved += 1
         audit(
@@ -537,7 +616,7 @@ async def report_wave(body: WaveIn, request: Request, _: Internal) -> dict[str, 
             action="moderation.wave_detected",
             actor="moderation",
             subject=body.company_id,
-            meta={"reviews": len(body.review_ids), "held": moved},
+            meta={"reviews": len(ids), "held": moved},
         )
         return {"case_id": case.id, "held": moved}
 

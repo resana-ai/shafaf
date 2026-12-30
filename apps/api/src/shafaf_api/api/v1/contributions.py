@@ -123,25 +123,28 @@ async def start_verification(
 ) -> dict[str, Any]:
     """``work_email`` (JSON: method and email) starts a one-time code; ``payslip`` (multipart: method and
     file) is parsed in this call and nothing of it is kept."""
-    row = await salary.get_owned(session, contributors, principal.sub, submission_id)
+    row = await salary.get_owned(
+        session, contributors, principal.sub, submission_id, for_update=True
+    )
     content_type = request.headers.get("content-type", "")
     if content_type.startswith("multipart/"):
-        form = await request.form()
-        upload = form.get("file")
-        if form.get("method") != "payslip" or not hasattr(upload, "read"):
-            raise Problem(
-                422,
-                "validation-error",
-                "Invalid input",
-                errors=[
-                    {
-                        "loc": ["body"],
-                        "msg": "method=payslip and a file are required",
-                        "type": "value_error",
-                    }
-                ],
-            )
-        content = await upload.read(settings.payslip_max_bytes + 1)  # type: ignore[union-attr]
+        async with request.form() as form:
+            upload = form.get("file")
+            if form.get("method") != "payslip" or not hasattr(upload, "read"):
+                raise Problem(
+                    422,
+                    "validation-error",
+                    "Invalid input",
+                    errors=[
+                        {
+                            "loc": ["body"],
+                            "msg": "method=payslip and a file are required",
+                            "type": "value_error",
+                        }
+                    ],
+                )
+            content = await upload.read(settings.payslip_max_bytes + 1)  # type: ignore[union-attr]
+            media_type = getattr(upload, "content_type", None) or "application/octet-stream"
         verification = await salary.verify_payslip(
             session,
             platform,
@@ -149,11 +152,9 @@ async def start_verification(
             row,
             name="payslip",
             content=content,
-            content_type=getattr(upload, "content_type", "application/octet-stream")
-            or "application/octet-stream",
+            content_type=media_type,
         )
         del content
-        await request.form()
         return {
             "id": verification.id,
             "method": "payslip",
@@ -201,7 +202,9 @@ async def confirm_verification(
     settings: SettingsDep,
     principal: UserWrite,
 ) -> dict[str, Any]:
-    row = await salary.get_owned(session, contributors, principal.sub, submission_id)
+    row = await salary.get_owned(
+        session, contributors, principal.sub, submission_id, for_update=True
+    )
     verification = await session.get(SubmissionVerification, verification_id)
     if verification is None or verification.submission_id != row.id:
         raise Problem(404, "not-found", "Not found")

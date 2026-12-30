@@ -21,7 +21,7 @@ from shafaf_api.models.content import EmployerResponse, InterviewExperience, Rev
 from shafaf_api.models.employer import ClaimRequest, CompanyDailyStats, EmployerAccount, OrgSettings
 from shafaf_api.models.public import Company
 from shafaf_api.platform import CoreError, CoreUnavailable, Platform
-from shafaf_api.services import moderation
+from shafaf_api.services import content, moderation
 from shafaf_api.services.common import audit
 from shafaf_api.services.salary import EMAIL, PUBLIC_EMAIL_DOMAINS, domain_matches
 from shafaf_api.settings import Settings
@@ -409,6 +409,13 @@ async def release_org(session: AsyncSession, org_id: str) -> dict[str, int]:
 # --- official replies ---------------------------------------------------------------------------------
 
 
+def _check_reply(body: str) -> None:
+    from shafaf_common import pii
+
+    if pii.has_blocking(pii.detect(body)):
+        raise Problem(422, "pii-blocked", "The reply contains personal data")
+
+
 async def reply(
     session: AsyncSession,
     company: Company,
@@ -435,10 +442,7 @@ async def reply(
     ).first()
     if existing is not None:
         raise Problem(409, "response-exists", "An official reply already exists for this text")
-    from shafaf_common import pii
-
-    if pii.has_blocking(pii.detect(body)):
-        raise Problem(422, "pii-blocked", "The reply contains personal data")
+    _check_reply(body)
     default = (await settings_for(session, account.org_id)).response_signature
     response = EmployerResponse(
         id=new_id("rsp"),
@@ -471,12 +475,14 @@ async def edit_reply(
 ) -> EmployerResponse:
     if response.version != if_match:
         raise Problem(412, "version-conflict", "Resource changed", current_version=response.version)
+    _check_reply(body)
     response.body, response.edited = body, True
     if signature is not None:
         response.signature = signature
     response.status, response.version = "pending_moderation", response.version + 1
     await session.flush()
     async with tenant_as(session, PUBLIC):
+        await content.supersede_pending(session, "response", response.id)
         moderation.enqueue(session, "response", response.id, "edit", priority=4)
         await session.flush()
     return response

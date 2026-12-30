@@ -71,7 +71,7 @@ async def run(
     previous_ads = state.cells.get("__advertised__", {}).get("payloads", [])
     advertised_now = [c for c in result.cells if c["series"] == "advertised"]
     reported_now = [c for c in result.cells if c["series"] == "reported"]
-    share, compared = moved_share(previous, reported_now)
+    share, compared = moved_share(previous, reported_now, threshold=settings.hold_moved_threshold)
     version = new_id("dv")
     summary = {
         "mode": mode,

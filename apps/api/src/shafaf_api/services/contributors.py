@@ -19,7 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shafaf_api import clock
 from shafaf_api.db import scoped
 from shafaf_api.errors import Problem
-from shafaf_api.models.contributions import ContributorLink, SalarySubmission, UnlockGrant
+from shafaf_api.models.contributions import (
+    ContributorLink,
+    SalarySubmission,
+    SubmissionVerification,
+    UnlockGrant,
+)
 from shafaf_api.platform import CoreError, CoreUnavailable, Platform
 from shafaf_api.services.seasons import jalali_year_of
 from shafaf_api.settings import Settings
@@ -202,6 +207,13 @@ class Contributors:
             delete(SalarySubmission).where(SalarySubmission.contributor_hash == hashes["salary"])
         )
         counts["salaries"] = deleted.rowcount or 0
+        # Verification history can include a work domain even after the report is gone.
+        # Delete after the submissions so a check holding its row lock finishes first.
+        await session.execute(
+            delete(SubmissionVerification).where(
+                SubmissionVerification.contributor_hash == hashes["salary"]
+            )
+        )
         texts: tuple[tuple[str, Any, str, str], ...] = (
             ("reviews", Review, "review", "company_review"),
             ("interviews", InterviewExperience, "interview", "interview_experience"),

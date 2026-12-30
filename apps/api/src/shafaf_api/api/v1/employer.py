@@ -493,7 +493,7 @@ async def patch_response(
     principal: Writer,
     if_match: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
-    row = await session.get(EmployerResponse, response_id)
+    row = await session.get(EmployerResponse, response_id, with_for_update=True)
     if row is None or row.org_id != principal.org_id or row.status == "deleted":
         raise Problem(404, "not-found", "Not found")
     if if_match is None:
@@ -502,12 +502,18 @@ async def patch_response(
     await employer_service.require_role(
         session, company, principal.org_id or "", principal.sub, "owner", "editor"
     )
+    try:
+        version = int(if_match.strip('"'))
+    except ValueError as exc:
+        raise Problem(
+            412, "version-conflict", "Resource changed", current_version=row.version
+        ) from exc
     row = await employer_service.edit_reply(
         session,
         row,
         body=body.body,
         signature=body.signature,
-        if_match=int(if_match.strip('"') or 0),
+        if_match=version,
     )
     set_etag(response, row.version)
     return _reply(row) or {}
@@ -517,7 +523,7 @@ async def patch_response(
     "/responses/{response_id}", status_code=204, responses=problem_responses(*STANDARD_ERRORS)
 )
 async def delete_response(response_id: str, session: OrgDB, principal: Writer) -> Response:
-    row = await session.get(EmployerResponse, response_id)
+    row = await session.get(EmployerResponse, response_id, with_for_update=True)
     if row is None or row.org_id != principal.org_id:
         raise Problem(404, "not-found", "Not found")
     company = await _company(session, row.company_id)
@@ -525,6 +531,9 @@ async def delete_response(response_id: str, session: OrgDB, principal: Writer) -
         session, company, principal.org_id or "", principal.sub, "owner", "editor"
     )
     row.status = "deleted"
+    await session.flush()
+    async with tenant_as(session, PUBLIC):
+        await content_service.supersede_pending(session, "response", row.id)
     return Response(status_code=204)
 
 
