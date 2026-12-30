@@ -83,9 +83,11 @@ it.each(["en", "fa"] as const)("retires reporting when the summary disappears in
   const copy = locale === "en" ? en.company : fa.company;
   const request = vi.fn().mockResolvedValueOnce(Response.json({ code: "summary_not_found" }, { status: 404 }));
   vi.stubGlobal("fetch", request);
-  show(<SummaryReport slug="cedar" />, locale);
+  show(<SummaryReport slug="cedar">Cited review summary</SummaryReport>, locale);
+  expect(screen.getByText("Cited review summary")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: copy.reportSummary }));
   expect(await screen.findByRole("status")).toHaveTextContent(copy.summaryUnavailable);
+  expect(screen.queryByText("Cited review summary")).toBeNull();
   expect(screen.queryByText(copy.reportSent)).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
   expect(request).toHaveBeenCalledOnce();

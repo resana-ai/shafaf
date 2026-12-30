@@ -61,7 +61,8 @@ export default async function CompanyOverview({ params }: { params: Promise<{ lo
   if (!company) notFound();
   const t = await getTranslations("company");
   const [summary, stats] = await Promise.all([
-    call<Summary>(`/v1/companies/${company.slug}/summary`, { tags: [TAGS.company(company.slug)] }),
+    // A cited review can be withdrawn at any time. Check visibility on every read.
+    call<Summary>(`/v1/companies/${company.slug}/summary`, { revalidate: 0 }),
     call<Stats & Record<string, unknown>>(`/v1/companies/${company.slug}/interviews/stats`, {
       tags: [TAGS.company(company.slug)],
     }),
@@ -188,7 +189,7 @@ export default async function CompanyOverview({ params }: { params: Promise<{ lo
           {t("summary")}
         </SectionTitle>
         {sum ? (
-          <>
+          <SummaryReport key={company.slug} slug={company.slug}>
             <Alert tone="ai">{sum.generated_with_ai ? t("summaryAi") : t("summaryRules")}</Alert>
             <div className="grid gap-4 md:grid-cols-2">
               {(["pros", "cons"] as const).map((kind) => (
@@ -219,8 +220,7 @@ export default async function CompanyOverview({ params }: { params: Promise<{ lo
                 </Card>
               ))}
             </div>
-            <SummaryReport slug={company.slug} />
-          </>
+          </SummaryReport>
         ) : (
           <p className="text-sm text-muted">{reviewCount >= 5 ? t("summaryPending") : t("summaryNeeds")}</p>
         )}
