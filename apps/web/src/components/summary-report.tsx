@@ -2,9 +2,9 @@
 
 import { Button } from "@resana/ui/button";
 import { useTranslations } from "next-intl";
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { currentLoginUrl } from "@/components/sign-in-here";
-import { bff } from "@/lib/client";
+import { bff, newKey } from "@/lib/client";
 
 const subscribe = () => () => undefined;
 const signedIn = () => document.cookie.split("; ").some((part) => part === "shafaf_in=1");
@@ -13,11 +13,12 @@ const signedIn = () => document.cookie.split("; ").some((part) => part === "shaf
 export function SummaryReport({ slug }: { slug: string }) {
   const t = useTranslations("company");
   const isIn = useSyncExternalStore(subscribe, signedIn, () => false);
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
-  if (state === "sent")
+  const key = useRef<string | null>(null);
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed" | "unavailable">("idle");
+  if (state === "sent" || state === "unavailable")
     return (
       <p role="status" className="text-sm text-muted">
-        {t("reportSent")}
+        {state === "sent" ? t("reportSent") : t("summaryUnavailable")}
       </p>
     );
   return (
@@ -29,8 +30,14 @@ export function SummaryReport({ slug }: { slug: string }) {
       onClick={async () => {
         if (!isIn) return window.location.assign(currentLoginUrl());
         setState("sending");
-        const r = await bff(`companies/${encodeURIComponent(slug)}/summary/report`, { method: "POST", body: {} });
-        setState(r.ok ? "sent" : "failed");
+        key.current ??= newKey();
+        const r = await bff<{ status: string }>(`companies/${encodeURIComponent(slug)}/summary/report`, {
+          method: "POST",
+          body: {},
+          idempotencyKey: key.current,
+        });
+        if (r.status === 404) setState("unavailable");
+        else setState(r.status === 202 && r.data?.status === "received" ? "sent" : "failed");
       }}
     >
       {state === "failed" ? t("reportFailed") : t("reportSummary")}

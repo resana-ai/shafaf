@@ -72,7 +72,32 @@ it("can retry a company summary report without submitting a second one during th
   fireEvent.click(await screen.findByRole("button", { name: en.company.reportFailed }));
   await screen.findByText(en.company.reportSent);
   expect(request.mock.calls.map(([url]) => url)).toEqual(Array(2).fill("/api/bff/companies/cedar/summary/report"));
+  const keys = request.mock.calls.map(([, init]) => new Headers(init.headers).get("Idempotency-Key"));
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it.each(["en", "fa"] as const)("retires reporting when the summary disappears in %s", async (locale) => {
+  document.cookie = "shafaf_in=1; path=/";
+  const copy = locale === "en" ? en.company : fa.company;
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ code: "summary_not_found" }, { status: 404 }));
+  vi.stubGlobal("fetch", request);
+  show(<SummaryReport slug="cedar" />, locale);
+  fireEvent.click(screen.getByRole("button", { name: copy.reportSummary }));
+  expect(await screen.findByRole("status")).toHaveTextContent(copy.summaryUnavailable);
+  expect(screen.queryByText(copy.reportSent)).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it("does not claim a report was recorded when the receipt is missing", async () => {
+  document.cookie = "shafaf_in=1; path=/";
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({}, { status: 202 })));
+  show(<SummaryReport slug="cedar" />);
+  fireEvent.click(screen.getByRole("button", { name: en.company.reportSummary }));
+  expect(await screen.findByRole("button", { name: en.company.reportFailed })).toBeEnabled();
+  expect(screen.queryByText(en.company.reportSent)).toBeNull();
 });
 
 it.each(["fa", "en"] as const)("marks the active calculator and company tabs in %s", (locale) => {

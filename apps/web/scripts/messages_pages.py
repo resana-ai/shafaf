@@ -71,6 +71,10 @@ M2: dict[str, tuple[str, str]] = {
         "A summary shows with at least 5 published reviews.",
     ),
     "company.reportSent": ("گزارش خطا دریافت شد.", "Report received."),
+    "company.summaryUnavailable": (
+        "این خلاصه دیگر در دسترس نیست و گزارشی ثبت نشد.",
+        "This summary is no longer available. No report was recorded.",
+    ),
     "company.reportFailed": ("ثبت نشد؛ دوباره تلاش کنید.", "Could not be sent; try again."),
     "company.helpfulAction": ("مفید بود", "Helpful"),
     "company.undoVote": ("لغو رأی مفید بودن", "Undo helpful vote"),

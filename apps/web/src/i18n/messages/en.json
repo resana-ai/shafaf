@@ -263,6 +263,7 @@
     "summaryPending": "The summary is not ready yet. Come back a little later.",
     "summaryNeeds": "A summary shows with at least 5 published reviews.",
     "reportSent": "Report received.",
+    "summaryUnavailable": "This summary is no longer available. No report was recorded.",
     "reportFailed": "Could not be sent; try again.",
     "helpfulAction": "Helpful",
     "undoVote": "Undo helpful vote",
