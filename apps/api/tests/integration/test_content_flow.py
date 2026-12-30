@@ -204,6 +204,42 @@ async def test_replacing_scheduled_review_waits_for_a_new_decision_and_delay(
     assert len(await events(sessionmaker, "shafaf.review.published")) == 1
 
 
+def _assert_public_review(item: dict[str, Any], expected_id: str) -> None:
+    # The opaque ID may contain T0 or a four-digit year. Check it against the
+    # receipt, then inspect all other fields (including nested values).
+    assert item["id"] == expected_id
+    text = str({key: value for key, value in item.items() if key != "id"})
+    assert not re.search(r"\d{4}-\d{2}-\d{2}|\d{8}[Tt ]\d{2}", text)
+    for forbidden in (
+        "contributor",
+        "created_at",
+        "updated_at",
+        "publish_at",
+        "published_at",
+        "user_id",
+        "usr_sara",
+        "hash",
+        "2026",
+    ):
+        assert forbidden not in text, forbidden
+
+
+def test_public_review_time_check_distinguishes_the_receipt_from_private_values() -> None:
+    receipt = "rev_DX8T0M2026"
+    item = {"id": receipt, "season": "زمستان ۱۴۰۵"}
+    _assert_public_review(item, receipt)
+    with pytest.raises(AssertionError):
+        _assert_public_review(item, "rev_other")
+    for leak in (
+        "2001-01-02T01:25:00Z",
+        "2099-12-30T23:59:59+03:30",
+        "20271230T110000",
+        "usr_sara",
+    ):
+        with pytest.raises(AssertionError):
+            _assert_public_review({**item, "notes": [{"value": leak}]}, receipt)
+
+
 async def test_review_is_scheduled_then_published_with_a_season_and_no_author_or_time(
     client: AsyncClient,
     world: dict[str, Any],
@@ -235,22 +271,9 @@ async def test_review_is_scheduled_then_published_with_a_season_and_no_author_or
     as_user(None)
     page = ok(await client.get(f"/v1/companies/{slug}/reviews"))["items"]
     assert len(page) == 1
-    text = str(page[0])
+    _assert_public_review(page[0], created["id"])
     assert re.search(r"[آ-ی]+ ۱۴۰۵", page[0]["season"] or "")
     assert page[0]["season"].endswith("۱۴۰۵")
-    for forbidden in (
-        "contributor",
-        "created_at",
-        "updated_at",
-        "publish_at",
-        "published_at",
-        "user_id",
-        "usr_sara",
-        "hash",
-        "T0",
-        "2026",
-    ):
-        assert forbidden not in text, forbidden
     published = await events(sessionmaker, "shafaf.review.published")
     assert len(published) == 1
     assert published[0]["data"]["company_id"] == world["companies"]["DigiNow"]
