@@ -1,6 +1,7 @@
 """Editing a claimed company and respecting the writer's publication decision."""
 
 import asyncio
+from typing import Any
 
 import pytest
 from support import INTERNAL, REVIEW, events, go_live, moderate
@@ -123,23 +124,23 @@ async def test_queue_filters_before_limit_and_orders_reviews_and_interviews_toge
         "consent": REVIEW["consent"],
     }
 
-    async def publish(author, collection, body):
+    async def publish(author: str, collection: str, body: dict[str, Any]) -> str:
         as_user(author)
         item = ok(await client.post(f"{company}/{collection}", json=body, headers=key()), 201)
         await moderate(client, ok)
         await go_live(sessionmaker, platform)
-        return item["id"]
+        return str(item["id"])
 
     first = await publish("usr_sara", "interviews", interview)
     second = await publish("usr_other", "reviews", REVIEW)
     latest = await publish("usr_other", "interviews", interview)
     as_user("usr_hr", org=ORG)
 
-    async def top(kind="all", status="unanswered"):
+    async def top(kind: str = "all", status: str = "unanswered") -> dict[str, Any]:
         params = {"limit": 1, "kind": kind, "status": status}
         (row,) = ok(await client.get(owned + "/reviews", params=params))["items"]
         assert {"publish_at", "published_at", "contributor_hash"}.isdisjoint(row)
-        return row
+        return dict(row)
 
     assert (await top())["id"] == latest
     assert (await top("review"))["id"] == second
