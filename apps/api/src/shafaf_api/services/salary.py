@@ -106,9 +106,29 @@ def _validate_shape(body: SalaryIn) -> None:
 
 
 def _currency(body: SalaryIn | SalaryPatch, current: str | None = None) -> str:
-    for money in (body.base_net, body.base_gross):
-        if money is not None:
-            return money.currency
+    # These three integers are stored with one currency and read back in it.
+    for field, money in (
+        ("base_net", body.base_net),
+        ("base_gross", body.base_gross),
+        ("bonus_annual", body.bonus_annual),
+    ):
+        if money is None:
+            continue
+        if current is None:
+            current = money.currency
+        elif current != money.currency:
+            raise Problem(
+                422,
+                "validation-error",
+                "Invalid input",
+                errors=[
+                    {
+                        "loc": ["body", field],
+                        "msg": f"this report is in {current}",
+                        "type": "value_error",
+                    }
+                ],
+            )
     return current or "IRR"
 
 
@@ -346,19 +366,7 @@ async def edit(
     row = await get_owned(session, contributors, user_id, submission_id)
     if clock.now() - row.created_at > timedelta(days=EDIT_DAYS):
         raise Problem(409, "edit-window-closed", "The edit window of 30 days has closed")
-    if _currency(body, row.currency) != row.currency:  # its amounts would be read in the wrong unit
-        raise Problem(
-            422,
-            "validation-error",
-            "Invalid input",
-            errors=[
-                {
-                    "loc": ["body", "base_net"],
-                    "msg": f"this report is in {row.currency}",
-                    "type": "value_error",
-                }
-            ],
-        )
+    _currency(body, row.currency)
     pay_period = row.entered_pay_period
     values = normalise(body, pay_period)
     if body.base_net is not None:

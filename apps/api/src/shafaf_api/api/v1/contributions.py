@@ -352,7 +352,9 @@ async def edit_contribution(
                 }
             ],
         )
-    row = await salary.get_owned(session, contributors, principal.sub, contribution_id)
+    row = await salary.get_owned(
+        session, contributors, principal.sub, contribution_id, for_update=True
+    )
     if if_match is not None and if_match.strip('"') != str(row.version):
         raise Problem(412, "version-conflict", "Resource changed", current_version=row.version)
     row = await salary.edit(
