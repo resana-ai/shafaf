@@ -10,11 +10,11 @@ import { Calculator, CalendarCheck2, Printer, Share2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Chips, ProblemAlert } from "@/components/forms/ui";
-import { parseAmount } from "@/lib/amount";
+import { salaryAmount } from "@/lib/amount";
 import { type ApiProblem, bff } from "@/lib/client";
 import { JalaliMonth } from "@/components/forms/pay-parts";
 import { toLatinDigits } from "@resana/ui/format";
-import { day, digits, toman, typedNumber } from "@/lib/format";
+import { day, digits, monthLabel, payInput, toman, typedNumber } from "@/lib/format";
 
 type Locale = "fa" | "en";
 
@@ -78,6 +78,21 @@ interface NetGross {
   notes: string[];
 }
 
+function payrollYear(year: string) {
+  const y = toLatinDigits(year.trim());
+  return /^\d{4}$/.test(y) && Number(y) >= 1390 && Number(y) <= 1500 ? Number(y) : null;
+}
+
+function payrollInputs(text: string, year: string, children: string) {
+  const amount = salaryAmount(text, "toman");
+  const count = toLatinDigits(children.trim()) || "0";
+  return {
+    amount: amount !== null && amount <= 10 ** 12 ? amount : null,
+    year: payrollYear(year),
+    children: /^\d+$/.test(count) && Number(count) <= 10 ? Number(count) : null,
+  };
+}
+
 export function NetGrossCalculator({ locale, currentYear }: { locale: Locale; currentYear: number }) {
   const t = useTranslations("calc");
   const tc = useTranslations("common");
@@ -90,6 +105,11 @@ export function NetGrossCalculator({ locale, currentYear }: { locale: Locale; cu
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
+  const input = payrollInputs(amountText, year, children);
+  const invalid = input.amount === null || input.year === null || input.children === null;
+  const years = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3];
+  const linkedYear = payrollYear(url.year ?? "");
+  if (linkedYear !== null && !years.includes(linkedYear)) years.push(linkedYear);
 
   useEffect(() => {
     if (started.current || !url.amount) return;
@@ -97,25 +117,21 @@ export function NetGrossCalculator({ locale, currentYear }: { locale: Locale; cu
     void Promise.resolve().then(() => {
       setAmountText(url.amount ?? "");
       if (url.direction === "net_to_gross") setDirection("net_to_gross");
-      if (url.year) setYear(url.year);
+      if (url.year) setYear(toLatinDigits(url.year.trim()));
       if (url.children) setChildren(url.children);
-      void run(
-        url.amount ?? "",
-        url.direction === "net_to_gross" ? "net_to_gross" : "gross_to_net",
-        url.year || String(currentYear),
-        url.children || "0",
-      );
+      const restored = payrollInputs(url.amount ?? "", url.year || String(currentYear), url.children ?? "");
+      void run(restored, url.direction === "net_to_gross" ? "net_to_gross" : "gross_to_net");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 
-  async function run(text: string, dir: string, y: string, kids: string) {
-    const tomans = parseAmount(text);
-    if (!tomans) return;
+  async function run(values: ReturnType<typeof payrollInputs>, dir: string) {
+    const { amount, year, children } = values;
+    if (amount === null || year === null || children === null) return;
     setBusy(true);
     setProblem(null);
     const r = await bff<NetGross>("calculator/net-gross", {
-      body: { amount: tomans * 10, direction: dir, year: Number(y), allowances: { children: Number(kids) || 0 } },
+      body: { amount, direction: dir, year, allowances: { children } },
     });
     setBusy(false);
     if (r.ok) setResult(r.data);
@@ -136,9 +152,9 @@ export function NetGrossCalculator({ locale, currentYear }: { locale: Locale; cu
         }}
         onSubmit={(event) => {
           event.preventDefault();
-          if (busy || !parseAmount(amountText)) return;
+          if (busy || invalid) return;
           setUrl({ amount: amountText, direction, year, children });
-          void run(amountText, direction, year, children);
+          void run(input, direction);
         }}
       >
         <fieldset disabled={busy} className="min-w-0 space-y-4">
@@ -154,32 +170,42 @@ export function NetGrossCalculator({ locale, currentYear }: { locale: Locale; cu
               ]}
             />
           </Field>
-          <Field label={t("amount")} required hint={t("amountHint")}>
+          <Field
+            label={t("amount")}
+            required
+            hint={t("amountHint")}
+            error={amountText && input.amount === null ? t("badAmount") : undefined}
+          >
             <Input
               inputMode="decimal"
               dir="ltr"
-              value={typedNumber(amountText, locale)}
+              value={payInput(amountText, locale)}
               onChange={(e) => setAmountText(e.target.value)}
             />
           </Field>
-          <Field label={t("year")}>
-            <NativeSelect value={year} onChange={(e) => setYear(e.target.value)}>
-              {[0, 1, 2, 3].map((d) => (
-                <option key={d} value={currentYear - d}>
-                  {digits(currentYear - d, locale)}
+          <Field label={t("year")} error={input.year === null ? t("badYear") : undefined}>
+            <NativeSelect value={input.year ?? ""} onChange={(e) => setYear(e.target.value)}>
+              {input.year === null ? (
+                <option value="" disabled>
+                  —
+                </option>
+              ) : null}
+              {years.map((value) => (
+                <option key={value} value={value}>
+                  {digits(value, locale)}
                 </option>
               ))}
             </NativeSelect>
           </Field>
-          <Field label={t("children")} optional>
+          <Field label={t("children")} optional error={input.children === null ? t("badChildren") : undefined}>
             <Input
               inputMode="numeric"
               dir="ltr"
-              value={typedNumber(children, locale)}
-              onChange={(e) => setChildren(toLatinDigits(e.target.value).replace(/\D/g, "").slice(0, 2))}
+              value={payInput(children, locale)}
+              onChange={(e) => setChildren(e.target.value)}
             />
           </Field>
-          <Button type="submit" loading={busy} disabled={!parseAmount(amountText)}>
+          <Button type="submit" loading={busy} disabled={invalid}>
             <Calculator aria-hidden /> {t("compute")}
           </Button>
         </fieldset>
@@ -252,6 +278,19 @@ export function NetGrossCalculator({ locale, currentYear }: { locale: Locale; cu
   );
 }
 
+function projectionInput(text: string, inflation: string, months: string) {
+  const amount = salaryAmount(text, "toman");
+  const rate = toLatinDigits(inflation.trim()).replace("٫", ".");
+  const count = toLatinDigits(months.trim());
+  const percent = /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(rate) ? Number(rate) : NaN;
+  const duration = /^\d+$/.test(count) ? Number(count) : NaN;
+  return {
+    amount: amount !== null && amount <= 10 ** 13 ? amount : null,
+    percent: percent >= 0 && percent <= 500 ? percent : null,
+    months: duration >= 1 && duration <= 120 ? duration : null,
+  };
+}
+
 export function RealValueCalculator({ locale, currentMonth }: { locale: Locale; currentMonth: string }) {
   const t = useTranslations("calc");
   const tc = useTranslations("common");
@@ -263,26 +302,28 @@ export function RealValueCalculator({ locale, currentMonth }: { locale: Locale; 
   const [months, setMonths] = useState("12");
   const [result, setResult] = useState<{
     amount: number;
-    factor?: number;
-    base_month?: string;
-    target_month_used?: string;
+    fallback?: boolean;
+    to_month_used?: string;
     note?: string;
   } | null>(null);
-  const [future, setFuture] = useState<{ amount: number } | null>(null);
+  const [future, setFuture] = useState<{ real_value: number } | null>(null);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
 
-  async function run(text: string, f: string, tt: string, inf: string, m: string) {
-    const tomans = parseAmount(text);
-    if (!tomans) return;
+  const input = projectionInput(amountText, inflation, months);
+  const invalid = input.amount === null || input.percent === null || input.months === null;
+
+  async function run(values: ReturnType<typeof projectionInput>, f: string, tt: string) {
+    const { amount, percent, months } = values;
+    if (amount === null || percent === null || months === null) return;
     setBusy(true);
     setProblem(null);
     const real = await bff<typeof result>("calculator/real-value", {
-      body: { amount: tomans * 10, from_month: f, to_month: tt || null },
+      body: { amount, from_month: f, to_month: tt || null },
     });
-    const fut = await bff<{ amount: number }>("calculator/future-value", {
-      body: { amount: tomans * 10, annual_inflation_percent: Number(inf) || 0, months: Number(m) || 12 },
+    const fut = await bff<typeof future>("calculator/future-value", {
+      body: { amount, annual_inflation_percent: percent, months },
     });
     setBusy(false);
     setProblem(!real.ok ? real.problem : !fut.ok ? fut.problem : null);
@@ -294,11 +335,13 @@ export function RealValueCalculator({ locale, currentMonth }: { locale: Locale; 
     started.current = true;
     void Promise.resolve().then(() => {
       setAmountText(url.amount ?? "");
-      if (url.from) setFrom(url.from);
-      if (url.to) setTo(url.to);
+      const start = toLatinDigits(url.from || from);
+      const end = toLatinDigits(url.to || to);
+      setFrom(start);
+      setTo(end);
       if (url.inflation) setInflation(url.inflation);
       if (url.months) setMonths(url.months);
-      void run(url.amount ?? "", url.from || from, url.to || to, url.inflation || inflation, url.months || months);
+      void run(projectionInput(url.amount ?? "", url.inflation || inflation, url.months || months), start, end);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
@@ -315,64 +358,71 @@ export function RealValueCalculator({ locale, currentMonth }: { locale: Locale; 
         }}
         onSubmit={(e) => {
           e.preventDefault();
-          if (busy || !parseAmount(amountText)) return;
+          if (busy || invalid) return;
           setUrl({ amount: amountText, from, to, inflation, months });
-          void run(amountText, from, to, inflation, months);
+          void run(input, from, to);
         }}
       >
         <fieldset disabled={busy} className="min-w-0 space-y-4">
-          <Field label={t("amountOnly")} required>
+          <Field
+            label={t("amountOnly")}
+            required
+            error={amountText && input.amount === null ? t("badAmount") : undefined}
+          >
             <Input
               inputMode="decimal"
               dir="ltr"
-              value={typedNumber(amountText, locale)}
+              value={payInput(amountText, locale)}
               onChange={(e) => setAmountText(e.target.value)}
             />
           </Field>
           <JalaliMonth label={t("fromMonth")} value={from} onChange={setFrom} locale={locale} years={11} />
           <JalaliMonth label={t("toMonth")} value={to} onChange={setTo} locale={locale} years={11} />
-          <Field label={t("inflation")} hint={t("inflationNote")}>
+          <Field
+            label={t("inflation")}
+            hint={t("inflationNote")}
+            error={input.percent === null ? t("badInflation") : undefined}
+          >
             <Input
               inputMode="decimal"
               dir="ltr"
-              value={typedNumber(inflation, locale)}
-              onChange={(e) =>
-                setInflation(
-                  toLatinDigits(e.target.value)
-                    .replace(/[^\d.]/g, "")
-                    .slice(0, 6),
-                )
-              }
+              value={payInput(inflation, locale)}
+              onChange={(e) => setInflation(e.target.value)}
             />
           </Field>
-          <Field label={`${t("futureValue")} (${t("months")})`}>
+          <Field
+            label={`${t("futureValue")} (${t("months")})`}
+            error={input.months === null ? t("badMonths") : undefined}
+          >
             <Input
               inputMode="numeric"
               dir="ltr"
-              value={typedNumber(months, locale)}
-              onChange={(e) => setMonths(toLatinDigits(e.target.value).replace(/\D/g, "").slice(0, 3))}
+              value={payInput(months, locale)}
+              onChange={(e) => setMonths(e.target.value)}
             />
           </Field>
-          <Button type="submit" loading={busy} disabled={!parseAmount(amountText)}>
+          <Button type="submit" loading={busy} disabled={invalid}>
             <Calculator aria-hidden /> {t("compute")}
           </Button>
         </fieldset>
       </form>
       <div className="space-y-4" aria-live="polite">
         <ProblemAlert problem={problem} />
-        {result ? (
+        {result || future ? (
           <dl className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-border bg-surface p-4">
-              <dt className="text-sm text-muted">{t("result")}</dt>
-              <dd className="text-xl font-bold tabular-nums" data-testid="real-value">
-                {toman(result.amount, locale)} <span className="text-sm font-normal">{tc("toman")}</span>
-              </dd>
-            </div>
+            {result ? (
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <dt className="text-sm text-muted">{t("result")}</dt>
+                <dd className="text-xl font-bold tabular-nums" data-testid="real-value">
+                  {toman(result.amount, locale)} <span className="text-sm font-normal">{tc("toman")}</span>
+                </dd>
+              </div>
+            ) : null}
             {future ? (
               <div className="rounded-lg border border-border bg-surface p-4">
                 <dt className="text-sm text-muted">{t("futureValue")}</dt>
                 <dd className="text-xl font-bold tabular-nums">
-                  {toman(future.amount, locale)} <span className="text-sm font-normal">{tc("toman")}</span>
+                  {toman(future.real_value, locale)} <span className="text-sm font-normal">{tc("toman")}</span>
                 </dd>
               </div>
             ) : null}
@@ -380,11 +430,22 @@ export function RealValueCalculator({ locale, currentMonth }: { locale: Locale; 
         ) : (
           <p className="text-sm text-muted">{t("realLead")}</p>
         )}
+        {result?.fallback && result.to_month_used ? (
+          <Alert tone="info">
+            {t("indexMonth", { requested: monthLabel(to, locale), used: monthLabel(result.to_month_used, locale) })}
+          </Alert>
+        ) : null}
         {result?.note ? <Alert tone="info">{result.note}</Alert> : null}
-        {result ? <Footer /> : null}
+        {result || future ? <Footer /> : null}
       </div>
     </div>
   );
+}
+
+function fxAmount(text: string, direction: string) {
+  // FxIn takes whole foreign units or whole rials. Only the toman input needs scaling.
+  const amount = salaryAmount(text, direction === "from_irr" ? "toman" : "rial");
+  return amount !== null && amount <= 10 ** 13 ? amount : null;
 }
 
 export function FxCalculator({ locale }: { locale: Locale }) {
@@ -407,12 +468,10 @@ export function FxCalculator({ locale }: { locale: Locale }) {
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
 
-  async function run(text: string, p: string, d: string, k: string) {
-    const value = parseAmount(text);
-    if (!value) return;
+  async function run(amount: number | null, p: string, d: string, k: string) {
+    if (amount === null) return;
     setBusy(true);
     setProblem(null);
-    const amount = d === "to_irr" ? Math.round(value) : value * 10;
     const r = await bff<NonNullable<typeof result>>("calculator/fx", {
       body: { amount, pair: p, direction: d, kind: k },
     });
@@ -431,12 +490,14 @@ export function FxCalculator({ locale }: { locale: Locale }) {
       if (url.pair) setPair(url.pair);
       if (url.direction === "from_irr") setDirection("from_irr");
       if (url.kind === "official") setKind("official");
-      void run(url.amount ?? "", url.pair || pair, url.direction || direction, url.kind || kind);
+      const restoredDirection = url.direction || direction;
+      void run(fxAmount(url.amount ?? "", restoredDirection), url.pair || pair, restoredDirection, url.kind || kind);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 
   const toIrr = direction === "to_irr";
+  const amount = fxAmount(amountText, direction);
   return (
     <div className="grid gap-8 lg:grid-cols-[22rem_1fr]">
       <form
@@ -448,9 +509,9 @@ export function FxCalculator({ locale }: { locale: Locale }) {
         }}
         onSubmit={(e) => {
           e.preventDefault();
-          if (busy || !parseAmount(amountText)) return;
+          if (busy || amount === null) return;
           setUrl({ amount: amountText, pair, direction, kind });
-          void run(amountText, pair, direction, kind);
+          void run(amount, pair, direction, kind);
         }}
       >
         <fieldset disabled={busy} className="min-w-0 space-y-4">
@@ -484,15 +545,19 @@ export function FxCalculator({ locale }: { locale: Locale }) {
               ]}
             />
           </Field>
-          <Field label={toIrr ? t("amountForeign") : t("amount")} required>
+          <Field
+            label={toIrr ? t("amountForeign") : t("amountOnly")}
+            required
+            error={amountText && amount === null ? (toIrr ? t("badForeign") : t("badAmount")) : undefined}
+          >
             <Input
               inputMode="decimal"
               dir="ltr"
-              value={typedNumber(amountText, locale)}
+              value={payInput(amountText, locale)}
               onChange={(e) => setAmountText(e.target.value)}
             />
           </Field>
-          <Button type="submit" loading={busy} disabled={!parseAmount(amountText)}>
+          <Button type="submit" loading={busy} disabled={amount === null}>
             <Calculator aria-hidden /> {t("compute")}
           </Button>
         </fieldset>
