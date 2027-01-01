@@ -53,11 +53,21 @@ export function CommandPalette({ items }: { items: Destination[] }) {
         return;
       if (document.querySelector('[role="dialog"],[role="alertdialog"],dialog[open]')) return;
       event.preventDefault();
+      if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
       previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setOpen(true);
     }
+    function onHistory() {
+      previous.current = null;
+      setQuery("");
+      setOpen(false);
+    }
     window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
+    if (open) window.addEventListener("popstate", onHistory);
+    return () => {
+      window.removeEventListener("keydown", shortcut);
+      window.removeEventListener("popstate", onHistory);
+    };
   }, [open]);
 
   if (!mounted) return null;

@@ -13,7 +13,7 @@ export function AccountRail({ items, title }: { items: { href: string; label: st
         <ChartColumnIncreasing className="size-5 text-product-fg" aria-hidden />
         {title}
       </h2>
-      <CommandPalette items={items} />
+      <CommandPalette key={path} items={items} />
       <ul
         className={`grid gap-1 rounded-2xl border border-line bg-surface p-2 lg:grid-cols-1 ${items.length > 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
       >
