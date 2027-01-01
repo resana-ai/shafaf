@@ -20,6 +20,7 @@ interface Props {
   item: OwnItem;
   locale: "fa" | "en";
   onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
 }
 
 function EditDialog({
@@ -28,6 +29,7 @@ function EditDialog({
   busy,
   blocked = false,
   onClose,
+  onCloseAutoFocus,
   onSave,
   saveLabel,
   children,
@@ -37,13 +39,14 @@ function EditDialog({
   busy: boolean;
   blocked?: boolean;
   onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
   onSave: () => void;
   saveLabel: string;
   children: ReactNode;
 }) {
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{note}</DialogDescription>
@@ -70,7 +73,7 @@ function EditDialog({
 }
 
 /** Keep one control per question so that embedded newlines survive an edit. */
-export function EditInterview({ item, locale, onClose }: Props) {
+export function EditInterview({ item, locale, onClose, onCloseAutoFocus }: Props) {
   const t = useTranslations("me");
   const tf = useTranslations("form");
   const tc = useTranslations("common");
@@ -122,6 +125,7 @@ export function EditInterview({ item, locale, onClose }: Props) {
       busy={busy}
       blocked={stale || !Object.keys(changes).length}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       onSave={() => void save()}
       saveLabel={tc("save")}
     >
@@ -190,7 +194,7 @@ export function EditInterview({ item, locale, onClose }: Props) {
 }
 
 /** Change the amount, bonus, benefits and regularity of an own salary, in the period and unit it was entered in. */
-export function EditSalary({ item, locale, onClose }: Props) {
+export function EditSalary({ item, locale, onClose, onCloseAutoFocus }: Props) {
   const t = useTranslations("me");
   const tf = useTranslations("form");
   const tc = useTranslations("common");
@@ -263,6 +267,7 @@ export function EditSalary({ item, locale, onClose }: Props) {
       note={t("editSalaryNote")}
       busy={busy}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       onSave={() => void save()}
       saveLabel={tc("save")}
     >
@@ -320,7 +325,7 @@ export function EditSalary({ item, locale, onClose }: Props) {
 }
 
 /** Change the texts and the seven ratings of an own review; an edit that still waits is shown, not the older text. */
-export function EditReview({ item, locale, onClose }: Props) {
+export function EditReview({ item, locale, onClose, onCloseAutoFocus }: Props) {
   const t = useTranslations("me");
   const tf = useTranslations("form");
   const tc = useTranslations("common");
@@ -369,6 +374,7 @@ export function EditReview({ item, locale, onClose }: Props) {
       note={t("editNote")}
       busy={busy}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       onSave={() => void save()}
       saveLabel={tc("save")}
     >

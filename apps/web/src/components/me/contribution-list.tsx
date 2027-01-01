@@ -16,7 +16,7 @@ import { Field } from "@resana/ui/field";
 import { Textarea } from "@resana/ui/input";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { ProblemAlert } from "@/components/forms/ui";
 import { EditInterview, EditReview, EditSalary } from "@/components/me/edit-dialogs";
@@ -53,6 +53,24 @@ export function ContributionList({ add, items, locale }: { add: string; items: O
   const [submitted, setSubmitted] = useState<Set<string>>(() => new Set());
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   const [opened] = useState(() => new Date());
+  const opener = useRef<HTMLButtonElement | null>(null);
+
+  // Edit and appeal share one dialog across several rows. Each dismissal belongs
+  // to the exact button that opened it, even when a touch did not focus that button.
+  function restoreFocus(event: Event) {
+    const button = opener.current;
+    opener.current = null;
+    if (!button?.isConnected || button.disabled || document.activeElement !== document.body) return;
+    event.preventDefault();
+    button.focus();
+  }
+
+  function edit(button: HTMLButtonElement, item: OwnItem) {
+    opener.current = button;
+    setEditing(item);
+  }
+
+  const editor = { locale, onClose: () => setEditing(null), onCloseAutoFocus: restoreFocus };
 
   async function remove(item: OwnItem) {
     if (busy) return;
@@ -174,12 +192,22 @@ export function ContributionList({ add, items, locale }: { add: string; items: O
               ) : null}
               <div className="flex flex-wrap gap-2">
                 {canEdit ? (
-                  <Button size="sm" variant="secondary" onClick={() => setEditing(item)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-haspopup="dialog"
+                    onClick={(e) => edit(e.currentTarget, item)}
+                  >
                     <Pencil aria-hidden /> {item.kind === "interview" ? t("editInterview") : t("edit")}
                   </Button>
                 ) : null}
                 {item.kind === "salary" && !!item.edit_until && new Date(item.edit_until) > opened ? (
-                  <Button size="sm" variant="secondary" onClick={() => setEditing(item)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-haspopup="dialog"
+                    onClick={(e) => edit(e.currentTarget, item)}
+                  >
                     <Pencil aria-hidden /> {t("editSalary")}
                   </Button>
                 ) : null}
@@ -187,7 +215,9 @@ export function ContributionList({ add, items, locale }: { add: string; items: O
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => {
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      opener.current = event.currentTarget;
                       setProblem(null);
                       setText("");
                       setAppealing(item);
@@ -197,39 +227,36 @@ export function ContributionList({ add, items, locale }: { add: string; items: O
                   </Button>
                 ) : null}
                 {item.can_delete !== false ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
+                  <ConfirmDialog
+                    open={deleting?.id === item.id}
+                    trigger={
+                      <Button size="sm" variant="ghost">
+                        <Trash2 aria-hidden /> {tc("delete")}
+                      </Button>
+                    }
+                    onOpenChange={(open) => {
+                      if (busy) return;
                       setProblem(null);
-                      setDeleting(item);
+                      setDeleting(open ? item : null);
                     }}
+                    loading={busy}
+                    title={t("deleteOne")}
+                    description={t("deleteOneNote")}
+                    confirmLabel={tc("delete")}
+                    cancelLabel={tc("cancel")}
+                    tone="danger"
+                    onConfirm={() => remove(item)}
                   >
-                    <Trash2 aria-hidden /> {tc("delete")}
-                  </Button>
+                    {deleting?.id === item.id && problem ? <ProblemAlert problem={problem} /> : null}
+                  </ConfirmDialog>
                 ) : null}
               </div>
             </li>
           );
         })}
       </ul>
-      <ConfirmDialog
-        open={!!deleting}
-        onOpenChange={(open) => !busy && !open && setDeleting(null)}
-        loading={busy}
-        title={t("deleteOne")}
-        description={t("deleteOneNote")}
-        confirmLabel={tc("delete")}
-        cancelLabel={tc("cancel")}
-        tone="danger"
-        onConfirm={async () => {
-          if (deleting) await remove(deleting);
-        }}
-      >
-        {deleting && problem ? <ProblemAlert problem={problem} /> : null}
-      </ConfirmDialog>
       <Dialog open={!!appealing} onOpenChange={(open) => !busy && !open && setAppealing(null)}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={restoreFocus}>
           <DialogHeader>
             <DialogTitle>{t("appeal")}</DialogTitle>
             <DialogDescription>{t("appealNote")}</DialogDescription>
@@ -255,15 +282,9 @@ export function ContributionList({ add, items, locale }: { add: string; items: O
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {editing?.kind === "salary" ? (
-        <EditSalary key={editing.id} item={editing} locale={locale} onClose={() => setEditing(null)} />
-      ) : null}
-      {editing?.kind === "review" ? (
-        <EditReview key={editing.id} item={editing} locale={locale} onClose={() => setEditing(null)} />
-      ) : null}
-      {editing?.kind === "interview" ? (
-        <EditInterview key={editing.id} item={editing} locale={locale} onClose={() => setEditing(null)} />
-      ) : null}
+      {editing?.kind === "salary" ? <EditSalary key={editing.id} item={editing} {...editor} /> : null}
+      {editing?.kind === "review" ? <EditReview key={editing.id} item={editing} {...editor} /> : null}
+      {editing?.kind === "interview" ? <EditInterview key={editing.id} item={editing} {...editor} /> : null}
     </>
   );
 }
