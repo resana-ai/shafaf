@@ -108,6 +108,60 @@ async def article(owned, client, ok, as_user, world, key, sessionmaker, platform
     return row["id"]
 
 
+async def test_queue_filters_before_limit_and_orders_reviews_and_interviews_together(
+    client, as_user, key, ok, owned, article, world, sessionmaker, platform
+):
+    company = f"/v1/companies/{world['slugs']['Acme']}"
+    interview = {
+        "stages": ["technical"],
+        "duration_band": "1-2w",
+        "difficulty": 3,
+        "experience_rating": 4,
+        "outcome": "no_offer",
+        "questions": ["How did you support a new colleague?"],
+        "description": "We discussed how the team works across locations.",
+        "consent": REVIEW["consent"],
+    }
+
+    async def publish(author, collection, body):
+        as_user(author)
+        item = ok(await client.post(f"{company}/{collection}", json=body, headers=key()), 201)
+        await moderate(client, ok)
+        await go_live(sessionmaker, platform)
+        return item["id"]
+
+    first = await publish("usr_sara", "interviews", interview)
+    second = await publish("usr_other", "reviews", REVIEW)
+    latest = await publish("usr_other", "interviews", interview)
+    as_user("usr_hr", org=ORG)
+
+    async def top(kind="all", status="unanswered"):
+        params = {"limit": 1, "kind": kind, "status": status}
+        (row,) = ok(await client.get(owned + "/reviews", params=params))["items"]
+        assert {"publish_at", "published_at", "contributor_hash"}.isdisjoint(row)
+        return row
+
+    assert (await top())["id"] == latest
+    assert (await top("review"))["id"] == second
+    replies = []
+    for field, target in [("interview_id", latest), ("review_id", second)]:
+        body = {field: target, "body": "Thank you for sharing your experience with our team."}
+        reply = ok(await client.post(owned + "/responses", json=body, headers=key()), 201)
+        replies.append(reply["id"])
+    assert (await top())["id"] == first
+    assert (await top("review"))["id"] == article
+    assert (await top("interview"))["id"] == first
+    newest = await top(status="all")
+    assert newest["id"] == latest
+    assert newest["answered"] is True
+    assert newest["reply"]["id"] == replies[0]
+    assert (await client.delete("/v1/employer/responses/" + replies[0])).status_code == 204
+    reopened = await top()
+    assert reopened["id"] == latest
+    assert reopened["answered"] is False
+    assert reopened["reply"] is None
+
+
 async def test_unpublished_reply_can_be_retracted_by_its_org_and_never_appears_publicly(
     client, as_user, key, ok, owned, article, sessionmaker, platform
 ):

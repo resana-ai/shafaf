@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import PlainTextResponse
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import ARRAY, String, all_, literal, select
 
 from shafaf_api import clock
 from shafaf_api.concurrency import set_etag
@@ -337,14 +337,31 @@ async def review_queue(
     await employer_service.require_role(
         session, company, principal.org_id or "", principal.sub, "owner", "editor"
     )
-    items: list[dict[str, Any]] = []
+    # Replies belong to the employer tenant. Carry only their target IDs into
+    # the public queries so answered posts cannot consume the unanswered limit.
+    replies = (
+        EmployerResponse.company_id == company.id,
+        EmployerResponse.org_id == principal.org_id,
+        EmployerResponse.status != "deleted",
+    )
+    excluded = (
+        list(await session.scalars(select(EmployerResponse.target_id).where(*replies)))
+        if status == "unanswered"
+        else []
+    )
+    # A single array parameter also works for employers with many past replies.
+    answered_ids = all_(literal(excluded, type_=ARRAY(String(40))))
     async with tenant_as(session, PUBLIC):
         reviews = (
             (
                 await session.execute(
                     select(Review, Review.id.in_(content_service.contextual_review_ids(company)))
-                    .where(Review.company_id == company.id, Review.status == "published")
-                    .order_by(Review.publish_at.desc())
+                    .where(
+                        Review.company_id == company.id,
+                        Review.status == "published",
+                        Review.id != answered_ids,
+                    )
+                    .order_by(Review.publish_at.desc().nulls_last(), Review.id.desc())
                     .limit(limit)
                 )
             ).all()
@@ -358,25 +375,29 @@ async def review_queue(
                     .where(
                         InterviewExperience.company_id == company.id,
                         InterviewExperience.status == "published",
+                        InterviewExperience.id != answered_ids,
                     )
-                    .order_by(InterviewExperience.publish_at.desc())
+                    .order_by(
+                        InterviewExperience.publish_at.desc().nulls_last(),
+                        InterviewExperience.id.desc(),
+                    )
                     .limit(limit)
                 )
             ).all()
             if kind in {"interview", "all"}
             else []
         )
-    answered = {
-        r.target_id: r
-        for r in (
-            await session.scalars(
-                select(EmployerResponse).where(
-                    EmployerResponse.company_id == company.id, EmployerResponse.status != "deleted"
-                )
-            )
-        ).all()
-    }
-    items += [
+    # Both kinds share the same queue. Sort by the publication schedule without
+    # serializing a timestamp or using a person's original submission time.
+    schedule = {review.id: review.publish_at for review, _visible in reviews}
+    schedule.update({interview.id: interview.publish_at for interview in interviews})
+    answered: dict[str, EmployerResponse] = {}
+    if status == "all" and schedule:
+        rows = await session.scalars(
+            select(EmployerResponse).where(*replies, EmployerResponse.target_id.in_(list(schedule)))
+        )
+        answered = {row.target_id: row for row in rows}
+    items: list[dict[str, Any]] = [
         {
             "kind": "review",
             **content_service.public_review(review, company, context_visible=visible),
@@ -394,8 +415,10 @@ async def review_queue(
         }
         for interview in interviews
     ]
-    if status == "unanswered":
-        items = [i for i in items if not i["answered"]]
+    items.sort(
+        key=lambda i: (schedule[i["id"]] is not None, schedule[i["id"]], i["id"]),
+        reverse=True,
+    )
     return {"items": items[:limit]}
 
 
