@@ -157,6 +157,25 @@ async def _reference_monthly(
     return None
 
 
+def _submission_month(period: str | None, current: str) -> str:
+    month = period or current
+    age = month_index(current) - month_index(month)
+    if age < 0 or age > 36:
+        raise Problem(
+            422,
+            "validation-error",
+            "Invalid input",
+            errors=[
+                {
+                    "loc": ["body", "period"],
+                    "msg": "the month is in the future" if age < 0 else "older than three years",
+                    "type": "value_error",
+                }
+            ],
+        )
+    return month
+
+
 async def preflight(
     session: AsyncSession, body: SalaryIn, now_month: str | None = None
 ) -> list[dict[str, Any]]:
@@ -169,7 +188,8 @@ async def preflight(
     values = normalise(body, body.pay_period)
     amount = values["base_net"] or values["base_gross"] or 0
     currency = _currency(body)
-    year, month = (1405, 1) if now_month is None else map(int, now_month.split("-"))
+    period = _submission_month(body.period, now_month or month_key(clock.now()))
+    year, month = map(int, period.split("-"))
     rules = await reference.ruleset_for(session, year, month)
     reference_value = await _reference_monthly(session, role, body.location, body.experience_band)
     if values["base_net"] and values["base_gross"] and values["base_net"] > values["base_gross"]:
@@ -253,30 +273,9 @@ async def submit(
         if company is None or company.status != "active":
             raise Problem(404, "company-not-found", "Company not found")
     now = clock.now()
-    period = body.period or month_key(now)
-    if month_index(period) > month_index(month_key(now)):
-        raise Problem(
-            422,
-            "validation-error",
-            "Invalid input",
-            errors=[
-                {
-                    "loc": ["body", "period"],
-                    "msg": "the month is in the future",
-                    "type": "value_error",
-                }
-            ],
-        )
-    if month_index(month_key(now)) - month_index(period) > 36:
-        raise Problem(
-            422,
-            "validation-error",
-            "Invalid input",
-            errors=[
-                {"loc": ["body", "period"], "msg": "older than three years", "type": "value_error"}
-            ],
-        )
-    warnings = await preflight(session, body, period)
+    current = month_key(now)
+    period = body.period or current
+    warnings = await preflight(session, body, current)
     unit_slips = [w for w in warnings if w["code"] == "unit-confirmation-required"]
     if unit_slips and not body.unit_confirmed:
         slip = unit_slips[0]
