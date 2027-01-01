@@ -15,7 +15,7 @@ import { Chips, ProblemAlert } from "@/components/forms/ui";
 import { VerifySection } from "@/components/forms/verify-section";
 import { Link } from "@/i18n/navigation";
 import { type ApiProblem, bff, fieldErrors, newKey } from "@/lib/client";
-import { bandText, EXPERIENCE_BANDS, payInput, salaryPath } from "@/lib/format";
+import { bandText, EXPERIENCE_BANDS, monthLabel, payInput, salaryPath } from "@/lib/format";
 import { salaryAmount } from "@/lib/amount";
 
 interface Props {
@@ -34,6 +34,14 @@ interface Warning {
 }
 
 type PayPeriod = "monthly" | "annual" | "hourly";
+interface PayDraft {
+  period: PayPeriod;
+  kind: "net" | "gross";
+  amountText: string;
+  bonusText: string;
+}
+const emptyPay: PayDraft = { period: "monthly", kind: "net", amountText: "", bonusText: "" };
+
 interface Correction {
   amount: number;
   period: PayPeriod;
@@ -52,11 +60,8 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
   const [experience, setExperience] = useState<string>("3-5");
   const [company, setCompany] = useState<Pick | null>(null);
   const [employment, setEmployment] = useState("full_time");
-  const [period, setPeriod] = useState<PayPeriod>("monthly");
-  const [unit, setUnit] = useState<"toman" | "rial" | "usd">("toman");
-  const [kind, setKind] = useState<"net" | "gross">("net");
-  const [amountText, setAmountText] = useState("");
-  const [bonusText, setBonusText] = useState("");
+  const [unit, setUnit] = useState<"toman" | "rial">("toman");
+  const [drafts, setDrafts] = useState({ IRR: emptyPay, USD: emptyPay });
   const [benefits, setBenefits] = useState<Benefits>({});
   const [delay, setDelay] = useState("");
   const [payMonth, setPayMonth] = useState("");
@@ -76,6 +81,12 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
   }
 
   const remoteAbroad = location === "remote_international";
+  // A location change selects a currency. It cannot convert the amount or its pay period.
+  const currency = remoteAbroad ? "USD" : "IRR";
+  const { amountText, bonusText, period, kind } = drafts[currency];
+  function updatePay(patch: Partial<PayDraft>) {
+    setDrafts((current) => ({ ...current, [currency]: { ...current[currency], ...patch } }));
+  }
   const effectiveUnit = remoteAbroad ? "usd" : unit;
   const base = salaryAmount(amountText, effectiveUnit);
   const bonus = salaryAmount(bonusText, effectiveUnit);
@@ -96,8 +107,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
   }
 
   function applyCandidate(next: Correction) {
-    if (next.amount !== base) setAmountText(String(next.amount / factor));
-    setPeriod(next.period);
+    updatePay({ period: next.period, amountText: next.amount === base ? amountText : String(next.amount / factor) });
     setWarnings([]);
     setConfirmed(false);
     setStep(1);
@@ -117,7 +127,6 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
       period: payMonth || null,
       benefits: Object.fromEntries(Object.entries(benefits).filter(([, on]) => on)),
     };
-    const currency = effectiveUnit === "usd" ? "USD" : "IRR";
     payload[kind === "net" ? "base_net" : "base_gross"] = { amount: base, currency };
     if (bonus !== null) payload.bonus_annual = { amount: bonus, currency };
     return payload;
@@ -286,7 +295,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
               name="per"
               label={t("payPeriod")}
               value={period}
-              onChange={setPeriod}
+              onChange={(period) => updatePay({ period })}
               options={[
                 { value: "monthly", label: t("monthly") },
                 { value: "annual", label: t("annual") },
@@ -294,7 +303,11 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
               ]}
             />
           </Field>
-          {!remoteAbroad ? (
+          {remoteAbroad ? (
+            <p className="text-sm">
+              {t("unit")} <bdi className="font-medium">USD</bdi>
+            </p>
+          ) : (
             <Field label={t("unit")}>
               <Chips
                 name="unit"
@@ -307,7 +320,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
                 ]}
               />
             </Field>
-          ) : null}
+          )}
           <Field
             label={kind === "net" ? t("net") : t("gross")}
             required
@@ -318,7 +331,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
               inputMode="decimal"
               dir="ltr"
               value={payInput(amountText, locale)}
-              onChange={(event) => setAmountText(event.target.value)}
+              onChange={(event) => updatePay({ amountText: event.target.value })}
               aria-label={kind === "net" ? t("net") : t("gross")}
             />
           </Field>
@@ -327,7 +340,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
               type="button"
               size="sm"
               variant={kind === "net" ? "primary" : "secondary"}
-              onClick={() => setKind("net")}
+              onClick={() => updatePay({ kind: "net" })}
             >
               <Calculator aria-hidden /> {t("net")}
             </Button>
@@ -335,7 +348,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
               type="button"
               size="sm"
               variant={kind === "gross" ? "primary" : "secondary"}
-              onClick={() => setKind("gross")}
+              onClick={() => updatePay({ kind: "gross" })}
             >
               <Calculator aria-hidden /> {t("gross")}
             </Button>
@@ -355,7 +368,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
                   inputMode="decimal"
                   dir="ltr"
                   value={payInput(bonusText, locale)}
-                  onChange={(event) => setBonusText(event.target.value)}
+                  onChange={(event) => updatePay({ bonusText: event.target.value })}
                 />
               </Field>
               <BenefitPicker value={benefits} onChange={setBenefits} />
@@ -398,6 +411,10 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
             <div>
               <dt className="text-muted">{t("payPeriod")}</dt>
               <dd className="font-medium">{t(period)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">{t("period")}</dt>
+              <dd className="font-medium">{payMonth ? monthLabel(payMonth, locale) : t("thisMonth")}</dd>
             </div>
             <div>
               <dt className="text-muted">{kind === "net" ? t("net") : t("gross")}</dt>

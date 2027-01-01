@@ -271,7 +271,7 @@ it("keeps international entries in USD minor units and allows retry after a lost
   amount("۲۲۰۰", t.form.net);
   respond({ warnings: [] });
   click(t.common.next);
-  await screen.findByText(/USD/);
+  await screen.findByText("۲٬۲۰۰ USD");
   expect(body(0)).toMatchObject({ base_net: { currency: "USD", amount: 220000 }, entered_unit: "usd" });
   requests.mockRejectedValueOnce(new Error("offline"));
   click(t.common.submit);
@@ -308,6 +308,61 @@ it.each(["en", "fa"] as const)("keeps international cents from preview to submis
   click(t.common.submit);
   await screen.findByTestId("salary-accepted");
   expect(body(1)).toEqual(body(0));
+});
+
+it.each(["en", "fa"] as const)("keeps separate pay drafts when switching countries in %s", async (locale) => {
+  const { requests, respond, body, t } = show(locale);
+  const choose = (location: string) => {
+    change(screen.getByRole("combobox", { name: new RegExp(t.form.location) }), location);
+    click(t.common.next);
+  };
+  const bonus = () => screen.getByLabelText(t.form.bonus, { exact: false });
+  choose("city:tehran");
+  radio(t.form.annual);
+  radio(t.form.rial);
+  click(t.form.gross);
+  amount("7200000000", t.form.gross);
+  fireEvent.click(screen.getByText(t.form.more));
+  change(bonus(), "10000000");
+  click(t.common.back);
+  choose("remote_international");
+  expect(screen.getByRole("textbox", { name: t.form.net })).toHaveValue("");
+  expect(screen.getByRole("radio", { name: t.form.monthly })).toBeChecked();
+  expect(screen.getByText("USD")).toBeVisible();
+  expect(bonus()).toHaveValue("");
+  click(t.common.next);
+  expect(requests).not.toHaveBeenCalled();
+  amount("۹۸۷٫۶۵", t.form.net);
+  click(t.common.back);
+  choose("city:tehran");
+  expect(screen.getByRole("radio", { name: t.form.rial })).toBeChecked();
+  expect(screen.getByRole("radio", { name: t.form.annual })).toBeChecked();
+  respond({ warnings: [] });
+  click(t.common.next);
+  await screen.findByRole("button", { name: t.common.submit });
+  expect(body(0)).toMatchObject({
+    location: "city:tehran",
+    pay_period: "annual",
+    base_gross: { currency: "IRR", amount: 7200000000 },
+    bonus_annual: { currency: "IRR", amount: 10000000 },
+  });
+  click(t.common.back);
+  click(t.common.back);
+  choose("remote_international");
+  respond({ warnings: [] });
+  click(t.common.next);
+  await screen.findByRole("button", { name: t.common.submit });
+  expect(body(1)).toMatchObject({
+    location: "remote_international",
+    pay_period: "monthly",
+    base_net: { currency: "USD", amount: 98765 },
+  });
+  expect(body(1)).not.toHaveProperty("bonus_annual");
+  expect(body(1)).not.toHaveProperty("base_gross");
+  respond(accepted);
+  click(t.common.submit);
+  await screen.findByTestId("salary-accepted");
+  expect(body(2)).toEqual(body(1));
 });
 
 it("does not present a misplaced separator as a different pay amount", async () => {

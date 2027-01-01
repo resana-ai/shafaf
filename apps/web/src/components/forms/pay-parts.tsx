@@ -89,6 +89,7 @@ export function JalaliMonth({
   hint,
   empty,
   years = 5,
+  maxMonthsAgo,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -97,15 +98,22 @@ export function JalaliMonth({
   hint?: string;
   empty?: string;
   years?: number;
+  maxMonthsAgo?: number;
 }) {
   const t = useTranslations("form");
   const now = jalaliNow();
   const [year = 0, month = 0] = value ? value.split("-").map(Number) : [];
   const names = locale === "fa" ? MONTHS_FA : MONTHS_EN;
+  const oldest = maxMonthsAgo === undefined ? null : now.year * 12 + now.month - 1 - maxMonthsAgo;
+  const firstYear = oldest === null ? now.year - years + 1 : Math.floor(oldest / 12);
+  const first = (y: number) => (oldest !== null && y === firstYear ? (oldest % 12) + 1 : 1);
   const last = (y: number) => (y === now.year ? now.month : 12);
-  const set = (y: number, m: number) => onChange(`${y}-${String(Math.min(m, last(y))).padStart(2, "0")}`);
-  const listed = Array.from({ length: years }, (_, back) => now.year - back);
-  if (year && !listed.includes(year)) listed.push(year);
+  const set = (y: number, m: number) => {
+    const allowed = Math.max(first(y), Math.min(m, last(y)));
+    onChange(`${y}-${String(allowed).padStart(2, "0")}`);
+  };
+  const listed = Array.from({ length: now.year - firstYear + 1 }, (_, back) => now.year - back);
+  if (oldest === null && year && !listed.includes(year)) listed.push(year);
   return (
     <fieldset className="space-y-1.5">
       <legend className="flex items-center gap-1.5 text-sm font-medium">
@@ -131,8 +139,8 @@ export function JalaliMonth({
             value={month}
             onChange={(e) => set(year, Number(e.target.value))}
           >
-            {names.slice(0, last(year)).map((name, i) => (
-              <option key={name} value={i + 1}>
+            {names.slice(first(year) - 1, last(year)).map((name, i) => (
+              <option key={name} value={first(year) + i}>
                 {name}
               </option>
             ))}
@@ -163,6 +171,7 @@ export function PayMonth({
       label={t("period")}
       hint={t("periodHint")}
       empty={t("thisMonth")}
+      maxMonthsAgo={36}
     />
   );
 }
