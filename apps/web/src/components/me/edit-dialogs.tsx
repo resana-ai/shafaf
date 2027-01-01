@@ -12,8 +12,8 @@ import { type ReactNode, useState } from "react";
 import { BenefitPicker, type Benefits } from "@/components/forms/pay-parts";
 import { Chips, ProblemAlert } from "@/components/forms/ui";
 import { type ApiProblem, bff, fieldErrors } from "@/lib/client";
-import { parseAmount } from "@/lib/amount";
-import { RATING_KEYS, digits, money, typedNumber } from "@/lib/format";
+import { salaryAmount } from "@/lib/amount";
+import { RATING_KEYS, digits, money, payInput } from "@/lib/format";
 import type { OwnItem } from "@/lib/types";
 
 interface Props {
@@ -203,27 +203,33 @@ export function EditSalary({ item, locale, onClose }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [busy, setBusy] = useState(false);
-  const usd = (item.base_net ?? item.base_gross)?.currency === "USD";
-  const unit = usd ? "USD" : item.entered_unit === "rial" ? tf("rial") : tf("toman");
-  const asMoney = (value: number) =>
-    usd
-      ? { amount: Math.round(value * 100), currency: "USD" }
-      : { amount: item.entered_unit === "rial" ? value : value * 10, currency: "IRR" };
+  const currency = (item.base_net ?? item.base_gross)?.currency ?? "IRR";
+  const entered =
+    currency === "USD" ? "usd" : currency === "EUR" ? "eur" : item.entered_unit === "rial" ? "rial" : "toman";
+  const unit = currency === "IRR" ? tf(entered === "rial" ? "rial" : "toman") : currency;
   const unclear = problem?.code === "unit-confirmation-required";
+
+  function changeAmount(set: (value: string) => void, value: string) {
+    set(value);
+    if (unclear) setProblem(null);
+  }
 
   async function save(confirmed = false) {
     const amounts = { base_net: net, base_gross: gross, bonus_annual: bonus };
-    const wrong = Object.entries(amounts).filter(([, value]) => value.trim() && !parseAmount(value));
-    setErrors(Object.fromEntries(wrong.map(([name]) => [name, t("badAmount")])));
-    if (wrong.length) return;
+    const given: Record<string, { amount: number; currency: string }> = {};
+    const invalid: Record<string, string> = {};
+    for (const [name, value] of Object.entries(amounts)) {
+      if (!value.trim()) continue;
+      const amount = salaryAmount(value, entered);
+      if (amount === null) invalid[name] = t("badAmount");
+      else given[name] = { amount, currency };
+    }
+    setErrors(invalid);
+    if (Object.keys(invalid).length) return;
     setBusy(true);
     setProblem(null);
-    const given = Object.entries(amounts).flatMap(([name, value]) => {
-      const n = parseAmount(value);
-      return n ? [[name, asMoney(n)]] : [];
-    });
     const body = {
-      ...Object.fromEntries(given),
+      ...given,
       benefits: Object.fromEntries(Object.entries(benefits).filter(([, on]) => on)),
       ...(delay ? { pay_delay: delay } : {}),
       unit_confirmed: confirmed,
@@ -242,8 +248,14 @@ export function EditSalary({ item, locale, onClose }: Props) {
       setErrors(fieldErrors(r.problem));
     }
   }
-  const was = (value: OwnItem["base_net"]) =>
-    value ? `${money(value.amount, value.currency, locale)} · ${t("keepEmpty")}` : t("keepEmpty");
+  const was = (value: OwnItem["base_net"], period: "monthly" | "annual" = "monthly") => {
+    if (!value) return t("keepEmpty");
+    const last =
+      entered === "rial"
+        ? `${new Intl.NumberFormat(locale).format(value.amount)} ${unit}`
+        : money(value.amount, value.currency, locale);
+    return `${tf(period)} · ${last} · ${t("keepEmpty")}`;
+  };
 
   return (
     <EditDialog
@@ -272,25 +284,25 @@ export function EditSalary({ item, locale, onClose }: Props) {
           <Input
             inputMode="decimal"
             className="num-latin"
-            value={typedNumber(net, locale)}
-            onChange={(e) => setNet(e.target.value)}
+            value={payInput(net, locale)}
+            onChange={(e) => changeAmount(setNet, e.target.value)}
           />
         </Field>
         <Field label={t("newGross")} hint={was(item.base_gross)} error={errors.base_gross}>
           <Input
             inputMode="decimal"
             className="num-latin"
-            value={typedNumber(gross, locale)}
-            onChange={(e) => setGross(e.target.value)}
+            value={payInput(gross, locale)}
+            onChange={(e) => changeAmount(setGross, e.target.value)}
           />
         </Field>
       </div>
-      <Field label={tf("bonus")} hint={was(item.bonus_annual)} error={errors.bonus_annual}>
+      <Field label={tf("bonus")} hint={was(item.bonus_annual, "annual")} error={errors.bonus_annual}>
         <Input
           inputMode="decimal"
           className="num-latin"
-          value={typedNumber(bonus, locale)}
-          onChange={(e) => setBonus(e.target.value)}
+          value={payInput(bonus, locale)}
+          onChange={(e) => changeAmount(setBonus, e.target.value)}
         />
       </Field>
       <BenefitPicker id="edit" value={benefits} onChange={setBenefits} />

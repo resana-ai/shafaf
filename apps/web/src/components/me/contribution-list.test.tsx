@@ -168,6 +168,51 @@ it("sends the new amount in the entered unit and keeps what was left empty", asy
   ]);
 });
 
+it.each(["USD", "EUR"])("keeps %s cents in a salary, bonus and subsequent edit", async (currency) => {
+  const item: OwnItem = {
+    ...salary,
+    entered_unit: "usd",
+    entered_pay_period: "hourly",
+    base_net: { currency, amount: 222395 },
+    bonus_annual: { currency, amount: 10009 },
+  };
+  const sent = show(item, () => Response.json({}));
+  expect(screen.getByTestId("contribution-salary")).toHaveTextContent("2,223.95 " + currency);
+  await userEvent.click(screen.getByRole("button", { name: en.me.editSalary }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText(/Monthly.*2,223.95/)).toHaveTextContent(currency);
+  expect(dialog.getByText(/Annual.*100.09/)).toHaveTextContent(currency);
+  const net = dialog.getByLabelText(new RegExp(en.me.newNet));
+  fireEvent.change(net, { target: { value: "12.345" } });
+  await userEvent.click(dialog.getByRole("button", { name: en.common.save }));
+  expect(sent()).toHaveLength(0);
+  fireEvent.change(net, { target: { value: "۱۲٫۵۵" } });
+  fireEvent.change(dialog.getByLabelText(en.form.bonus, { exact: false }), { target: { value: "250.75" } });
+  await userEvent.click(dialog.getByRole("button", { name: en.common.save }));
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  expect(sent()[0]?.body).toMatchObject({
+    base_net: { currency, amount: 1255 },
+    bonus_annual: { currency, amount: 25075 },
+  });
+});
+
+it("asks for a new unit check if the amount changes after an edit warning", async () => {
+  const sent = show(salary, () =>
+    Response.json({ title: "Check the unit", code: "unit-confirmation-required" }, { status: 422 }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: en.me.editSalary }));
+  const net = screen.getByLabelText(new RegExp(en.me.newNet));
+  fireEvent.change(net, { target: { value: "5" } });
+  await userEvent.click(screen.getByRole("button", { name: en.common.save }));
+  await screen.findByRole("button", { name: en.form.unitIsRight });
+  fireEvent.change(net, { target: { value: "50000000" } });
+  expect(screen.queryByRole("button", { name: en.form.unitIsRight })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: en.common.save }));
+  await screen.findByRole("button", { name: en.form.unitIsRight });
+  expect(sent().map((one) => one.body.unit_confirmed)).toEqual([false, false]);
+  expect(sent()[1]?.body.base_net.amount).toBe(500000000);
+});
+
 it("asks about an unclear unit and sends the figure again only after a yes", async () => {
   let first = true;
   const sent = show(salary, () => {

@@ -6,7 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AppLink } from "@/components/app-link";
 import { call, optional } from "@/lib/api";
 import { loadDirectory, TAGS } from "@/lib/data";
-import { bandText, day, digits, range, typedNumber } from "@/lib/format";
+import { bandText, day, digits, money, range, typedNumber } from "@/lib/format";
 import type { SalaryCell } from "@/lib/types";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -33,8 +33,7 @@ export async function RemotePageBody({ locale, auth, search }: { locale: "fa" | 
       )
     : null;
   const data = r ? optional(r) : null;
-  const money = (cents: number) =>
-    `${digits(Math.round(cents / 100).toLocaleString(locale === "fa" ? "fa-IR" : "en"), locale)} ${currency}`;
+  const foreign = (cents: number) => money(cents, currency, locale);
   return (
     <div className="space-y-6">
       <PageHeader title={t("remoteTitle")} description={t("remoteBody")} />
@@ -62,9 +61,9 @@ export async function RemotePageBody({ locale, auth, search }: { locale: "fa" | 
         <section className="space-y-3 rounded-lg border border-border bg-surface p-4" aria-live="polite">
           <p className="text-3xl font-bold tabular-nums" data-testid="remote-figure">
             {data.percentiles?.p50
-              ? money(data.percentiles.p50.amount)
+              ? foreign(data.percentiles.p50.amount)
               : data.p50_range
-                ? `${money(data.p50_range.min)} – ${money(data.p50_range.max)}`
+                ? `${foreign(data.p50_range.min)} – ${foreign(data.p50_range.max)}`
                 : "—"}
             <span className="ms-2 text-base font-normal text-muted">{tc("perMonth")}</span>
           </p>

@@ -270,6 +270,13 @@ it.each(["EUR", "USD"] as const)("keeps foreign pay in %s and converts minor uni
   expect(call.mock.calls[1]![1]).toEqual({ tags: ["salaries"] });
 });
 
+it.each(["fa", "en"] as const)("retains the cents in a remote median in %s", async (locale) => {
+  catalogue({ ...detail, percentiles: { p50: { amount: 250095, currency: "EUR" } } });
+  const view = await RemotePageBody({ locale, auth: true, search: { role: role.slug, currency: "EUR" } });
+  render(<UIProvider locale={locale}>{view}</UIProvider>);
+  expect(screen.getByTestId("remote-figure")).toHaveTextContent(locale === "en" ? "2,500.95 EUR" : "۲٬۵۰۰٫۹۵ EUR");
+});
+
 it("shows a private remote median and its dated rate source without an unlock action", async () => {
   catalogue({
     ...detail,

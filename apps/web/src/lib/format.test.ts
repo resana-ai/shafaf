@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { bandText, day, monthLabel, typedNumber } from "./format";
+import { bandText, day, money, monthLabel, range, typedNumber } from "./format";
+
+it("shows cents on salary amounts and both ends of a range", () => {
+  expect(money(207505, "USD", "en")).toBe("2,075.05 USD");
+  expect(money(123450, "EUR", "fa")).toBe("۱٬۲۳۴٫۵۰ EUR");
+  expect(range(120010, 120099, "EUR", "en")).toBe("1,200.10 – 1,200.99 EUR");
+  expect(money(210000, "USD", "en")).toBe("2,100 USD");
+});
 
 it("uses a singular upper bound for a short interview without changing ranges or rates", () => {
   expect(bandText("<1w", "en")).toBe("under 1 week");

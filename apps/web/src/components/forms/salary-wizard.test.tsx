@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
 import en from "@/i18n/messages/en.json";
@@ -100,6 +100,123 @@ it("checks adjusted digits and does not reuse the unit decision across edits", a
   expect(button(en.common.submit)).toBeDisabled();
 });
 
+it.each([
+  ["monthly", "540000001", 5_400_000_010, 540_000_001, "54,000,000.1"],
+  ["annual", "6480000001", 5_400_000_001, 6_480_000_001, "648,000,000.1"],
+  ["hourly", "3000001", 5_700_001_900, 3_000_001, "300,000.1"],
+] as const)(
+  "applies a unit suggestion to the original %s pay, not a monthly estimate",
+  async (period, input, monthly, correct, label) => {
+    const { respond, body } = show();
+    click(en.common.next);
+    if (period === "hourly") radio(en.form.hourlyPay);
+    radio(en.form[period]);
+    amount(input);
+    fireEvent.click(screen.getByText(en.form.more));
+    change(screen.getByLabelText(en.form.bonus, { exact: false }), "4500000");
+    const candidates = [
+      { amount: monthly, currency: "IRR", label: "as_entered" },
+      { amount: Math.floor(monthly / 10), currency: "IRR", label: "if_toman_was_rial" },
+    ];
+    respond({ warnings: [{ ...question, candidates }] });
+    click(en.common.next);
+    const suggestion = await screen.findByRole("button", { name: /^I entered rials/ });
+    expect(suggestion).toHaveTextContent(label);
+    expect(screen.getByText(en.form[period])).toBeVisible();
+    fireEvent.click(suggestion);
+    expect(screen.getByRole("radio", { name: en.form[period] })).toBeChecked();
+    respond({ warnings: [] });
+    click(en.common.next);
+    await screen.findByRole("button", { name: en.common.submit });
+    expect(body(1)).toMatchObject({
+      base_net: { currency: "IRR", amount: correct },
+      bonus_annual: { currency: "IRR", amount: 45000000 },
+      pay_period: period,
+      unit_confirmed: false,
+    });
+    respond(accepted);
+    click(en.common.submit);
+    await screen.findByTestId("salary-accepted");
+    expect(body(2)).toEqual(body(1));
+  },
+);
+
+it("checks a changed amount before applying the latest hourly suggestion in Persian", async () => {
+  const { respond, body, t } = show("fa");
+  click(t.common.next);
+  radio(t.form.partTime);
+  fireEvent.click(
+    within(screen.getByRole("radiogroup", { name: t.form.payPeriod })).getByRole("radio", { name: t.form.hourly }),
+  );
+  radio(t.form.rial);
+  amount("۳۰۰۰۰۰۰۰", t.form.net);
+  respond({
+    warnings: [
+      {
+        ...question,
+        candidates: [
+          { amount: 5700000000, currency: "IRR", label: "as_entered" },
+          { amount: 570000000, currency: "IRR", label: "if_toman_was_rial" },
+        ],
+      },
+    ],
+  });
+  click(t.common.next);
+  await screen.findByRole("button", { name: /^ریال وارد/ });
+  click(t.form.back);
+  amount("۲۵۰۰۰۰", t.form.net);
+  respond({
+    warnings: [
+      {
+        ...question,
+        candidates: [
+          { amount: 47500000, currency: "IRR", label: "as_entered" },
+          { amount: 475000000, currency: "IRR", label: "if_rial_was_toman" },
+        ],
+      },
+    ],
+  });
+  click(t.common.next);
+  const current = await screen.findByRole("button", { name: /^تومان منظورم/ });
+  expect(current).toHaveTextContent("۲۵۰٬۰۰۰");
+  expect(screen.queryByRole("button", { name: /^ریال وارد/ })).toBeNull();
+  fireEvent.click(current);
+  respond({ warnings: [] });
+  click(t.common.next);
+  await screen.findByRole("button", { name: t.common.submit });
+  expect(body(2)).toMatchObject({
+    base_net: { amount: 2500000, currency: "IRR" },
+    entered_unit: "rial",
+    pay_period: "hourly",
+    unit_confirmed: false,
+  });
+});
+
+it.each([
+  ["monthly", "if_annual", "annual", 5400000000, 450000000, /^It is annual/],
+  ["annual", "if_monthly", "monthly", 450000000, 5400000000, /^It is monthly/],
+] as const)(
+  "preserves the typed %s figure when only the period changes",
+  async (start, label, end, original, candidate, action) => {
+    const { respond, body } = show();
+    click(en.common.next);
+    radio(en.form[start]);
+    amount("۵۴۰ میلیون");
+    const candidates = [
+      { amount: original, currency: "IRR", label: "as_entered" },
+      { amount: candidate, currency: "IRR", label },
+    ];
+    respond({ warnings: [{ ...question, question: "period", candidates }] });
+    click(en.common.next);
+    fireEvent.click(await screen.findByRole("button", { name: action }));
+    expect(screen.getByRole("radio", { name: en.form[end] })).toBeChecked();
+    respond({ warnings: [] });
+    click(en.common.next);
+    await screen.findByRole("button", { name: en.common.submit });
+    expect(body(1)).toEqual({ ...body(0), pay_period: end });
+  },
+);
+
 it("holds the payload while the check runs, then surfaces field errors and lets the writer repair them", async () => {
   const { requests, form, body, respond } = show();
   click(en.common.next);
@@ -165,6 +282,46 @@ it("keeps international entries in USD minor units and allows retry after a lost
   const receipt = requests.mock.calls[1]![1].headers["Idempotency-Key"];
   expect(receipt).toBeTruthy();
   expect(requests.mock.calls[2]![1].headers["Idempotency-Key"]).toBe(receipt);
+});
+
+it.each(["en", "fa"] as const)("keeps international cents from preview to submission in %s", async (locale) => {
+  const { requests, body, respond, t } = show(locale);
+  change(screen.getByRole("combobox", { name: new RegExp(t.form.location) }), "remote_international");
+  click(t.common.next);
+  amount(locale === "fa" ? "۲٬۲۰۰٫۵۵" : "2,200.55", t.form.net);
+  fireEvent.click(screen.getByText(t.form.more));
+  const bonus = screen.getByLabelText(t.form.bonus, { exact: false });
+  change(bonus, "12.345");
+  click(t.common.next);
+  expect(screen.getByText(t.me.badAmount)).toBeVisible();
+  expect(requests).not.toHaveBeenCalled();
+  change(bonus, "۱۲٫۰۹");
+  respond({ warnings: [] });
+  click(t.common.next);
+  expect(await screen.findByText(locale === "fa" ? "۲٬۲۰۰٫۵۵ USD" : "2,200.55 USD")).toBeVisible();
+  expect(screen.getByText(locale === "fa" ? "۱۲٫۰۹ USD" : "12.09 USD")).toBeVisible();
+  expect(body(0)).toMatchObject({
+    base_net: { currency: "USD", amount: 220055 },
+    bonus_annual: { currency: "USD", amount: 1209 },
+  });
+  respond(accepted);
+  click(t.common.submit);
+  await screen.findByTestId("salary-accepted");
+  expect(body(1)).toEqual(body(0));
+});
+
+it("does not present a misplaced separator as a different pay amount", async () => {
+  const { requests, respond, body } = show();
+  click(en.common.next);
+  amount("۴۲،۵ میلیون");
+  click(en.common.next);
+  expect(requests).not.toHaveBeenCalled();
+  expect(screen.getByText(en.me.badAmount)).toBeVisible();
+  amount("۴۲٫۵ میلیون");
+  respond({ warnings: [] });
+  click(en.common.next);
+  await screen.findByRole("button", { name: en.common.submit });
+  expect(body(0).base_net).toEqual({ currency: "IRR", amount: 425000000 });
 });
 
 it("stops on missing role and returns to the role picker if the role was retired before preview", async () => {

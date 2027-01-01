@@ -15,8 +15,8 @@ import { Chips, ProblemAlert } from "@/components/forms/ui";
 import { VerifySection } from "@/components/forms/verify-section";
 import { Link } from "@/i18n/navigation";
 import { type ApiProblem, bff, fieldErrors, newKey } from "@/lib/client";
-import { bandText, EXPERIENCE_BANDS, salaryPath, typedNumber } from "@/lib/format";
-import { parseAmount } from "@/lib/amount";
+import { bandText, EXPERIENCE_BANDS, payInput, salaryPath } from "@/lib/format";
+import { salaryAmount } from "@/lib/amount";
 
 interface Props {
   locale: "fa" | "en";
@@ -33,6 +33,13 @@ interface Warning {
   message_fa?: string;
 }
 
+type PayPeriod = "monthly" | "annual" | "hourly";
+interface Correction {
+  amount: number;
+  period: PayPeriod;
+  toman: number;
+}
+
 /** Three short steps; the amount is checked for a unit or period slip before anything is stored. */
 export function SalaryWizard({ locale, locations, initialRole = null, initialLocation = "city:tehran" }: Props) {
   const t = useTranslations("form");
@@ -45,7 +52,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
   const [experience, setExperience] = useState<string>("3-5");
   const [company, setCompany] = useState<Pick | null>(null);
   const [employment, setEmployment] = useState("full_time");
-  const [period, setPeriod] = useState("monthly");
+  const [period, setPeriod] = useState<PayPeriod>("monthly");
   const [unit, setUnit] = useState<"toman" | "rial" | "usd">("toman");
   const [kind, setKind] = useState<"net" | "gross">("net");
   const [amountText, setAmountText] = useState("");
@@ -70,21 +77,30 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
 
   const remoteAbroad = location === "remote_international";
   const effectiveUnit = remoteAbroad ? "usd" : unit;
-  const parsed = parseAmount(amountText);
+  const base = salaryAmount(amountText, effectiveUnit);
+  const bonus = salaryAmount(bonusText, effectiveUnit);
+  const factor = effectiveUnit === "usd" ? 100 : effectiveUnit === "toman" ? 10 : 1;
+  const parsed = base === null ? null : base / factor;
+  const unitLabel = effectiveUnit === "toman" ? tc("toman") : effectiveUnit === "usd" ? "USD" : t("rial");
+  const number = new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en");
 
-  /** A suggested reading of the figure: the amount (and period) it would be, then the check runs again. */
-  function applyCandidate(candidate: { amount: number; label: string }) {
-    if (candidate.label === "if_annual") setPeriod("annual");
-    else if (candidate.label === "if_monthly") setPeriod("monthly");
-    else setAmountText(String(effectiveUnit === "rial" ? candidate.amount : Math.round(candidate.amount / 10)));
-    setConfirmed(false);
-    setStep(1);
+  function correction(label: string): Correction | null {
+    if (base === null || effectiveUnit === "usd") return null;
+    // The API compares monthly rials, rounded for annual input. Apply a unit change once to
+    // the original figure, in its original pay period. A period change keeps the typed figure.
+    if (label === "if_annual") return { period: "annual", amount: base, toman: Math.round(base / 12) / 10 };
+    if (label === "if_monthly") return { period: "monthly", amount: base, toman: base / 10 };
+    const amount = label === "if_toman_was_rial" ? base / 10 : label === "if_rial_was_toman" ? base * 10 : 0;
+    if (!Number.isSafeInteger(amount) || amount <= 0) return null;
+    return { period, amount, toman: amount / 10 };
   }
 
-  function money(value: number | null) {
-    if (value === null) return null;
-    if (effectiveUnit === "usd") return { amount: Math.round(value * 100), currency: "USD" };
-    return { amount: effectiveUnit === "toman" ? value * 10 : value, currency: "IRR" };
+  function applyCandidate(next: Correction) {
+    if (next.amount !== base) setAmountText(String(next.amount / factor));
+    setPeriod(next.period);
+    setWarnings([]);
+    setConfirmed(false);
+    setStep(1);
   }
 
   function body() {
@@ -101,9 +117,9 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
       period: payMonth || null,
       benefits: Object.fromEntries(Object.entries(benefits).filter(([, on]) => on)),
     };
-    payload[kind === "net" ? "base_net" : "base_gross"] = money(parsed);
-    const bonus = parseAmount(bonusText);
-    if (bonus) payload.bonus_annual = money(bonus);
+    const currency = effectiveUnit === "usd" ? "USD" : "IRR";
+    payload[kind === "net" ? "base_net" : "base_gross"] = { amount: base, currency };
+    if (bonus !== null) payload.bonus_annual = { amount: bonus, currency };
     return payload;
   }
 
@@ -115,8 +131,8 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
       return setStep(1);
     }
     if (step === 1) {
-      if (!parsed) return setErrors({ amount: t("atLeastOne") });
-      if (bonusText.trim() && !parseAmount(bonusText)) return setErrors({ bonus_annual: tme("badAmount") });
+      if (base === null) return setErrors({ amount: amountText.trim() ? tme("badAmount") : t("atLeastOne") });
+      if (bonusText.trim() && bonus === null) return setErrors({ bonus_annual: tme("badAmount") });
       if (period === "hourly" && employment === "full_time") return setErrors({ pay_period: t("hourlyNeeds") });
       setBusy(true);
       const r = await bff<{ ok: boolean; warnings: Warning[] }>("salary-submissions/preflight", { body: body() });
@@ -266,7 +282,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
             />
           </Field>
           <Field label={t("payPeriod")} error={errors.pay_period}>
-            <Chips
+            <Chips<PayPeriod>
               name="per"
               label={t("payPeriod")}
               value={period}
@@ -296,12 +312,12 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
             label={kind === "net" ? t("net") : t("gross")}
             required
             error={errors.amount ?? errors.base_net ?? errors.base_gross}
-            hint={parsed ? new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en").format(parsed) : undefined}
+            hint={parsed ? number.format(parsed) : undefined}
           >
             <Input
               inputMode="decimal"
               dir="ltr"
-              value={typedNumber(amountText, locale)}
+              value={payInput(amountText, locale)}
               onChange={(event) => setAmountText(event.target.value)}
               aria-label={kind === "net" ? t("net") : t("gross")}
             />
@@ -338,7 +354,7 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
                 <Input
                   inputMode="decimal"
                   dir="ltr"
-                  value={typedNumber(bonusText, locale)}
+                  value={payInput(bonusText, locale)}
                   onChange={(event) => setBonusText(event.target.value)}
                 />
               </Field>
@@ -380,12 +396,23 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
               <dd className="font-medium">{bandText(experience, locale)}</dd>
             </div>
             <div>
+              <dt className="text-muted">{t("payPeriod")}</dt>
+              <dd className="font-medium">{t(period)}</dd>
+            </div>
+            <div>
               <dt className="text-muted">{kind === "net" ? t("net") : t("gross")}</dt>
               <dd className="font-medium tabular-nums">
-                {parsed ? new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en").format(parsed) : "—"}{" "}
-                {effectiveUnit === "toman" ? tc("toman") : effectiveUnit === "usd" ? "USD" : t("rial")}
+                {parsed ? number.format(parsed) : "—"} {unitLabel}
               </dd>
             </div>
+            {bonus !== null ? (
+              <div>
+                <dt className="text-muted">{t("bonus")}</dt>
+                <dd className="font-medium tabular-nums">
+                  {number.format(bonus / factor)} {unitLabel}
+                </dd>
+              </div>
+            ) : null}
             {Object.values(benefits).some(Boolean) ? (
               <div className="sm:col-span-2">
                 <dt className="text-muted">{t("benefits")}</dt>
@@ -406,28 +433,26 @@ export function SalaryWizard({ locale, locations, initialRole = null, initialLoc
                   : (w.detail_fa ?? w.message_fa)}
               </p>
               <ul className="mt-3 flex flex-wrap gap-2">
-                {(w.candidates ?? [])
-                  .filter((c) => c.label !== "as_entered")
-                  .map((c) => (
+                {(w.candidates ?? []).map((c) => {
+                  const next = correction(c.label);
+                  if (!next) return null;
+                  return (
                     <li key={c.label}>
                       <Button
                         type="button"
                         size="sm"
                         variant="secondary"
                         disabled={busy}
-                        onClick={() => applyCandidate(c)}
+                        onClick={() => applyCandidate(next)}
                       >
                         {(t as unknown as (key: string, values: Record<string, string>) => string)(
                           `candidate.${c.label}`,
-                          {
-                            value: new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en").format(
-                              Math.round(c.amount / 10),
-                            ),
-                          },
+                          { value: number.format(next.toman) },
                         )}
                       </Button>
                     </li>
-                  ))}
+                  );
+                })}
               </ul>
               <div className="mt-3 flex flex-wrap gap-3">
                 <Button type="button" size="sm" onClick={() => setConfirmed(true)} disabled={busy || confirmed}>

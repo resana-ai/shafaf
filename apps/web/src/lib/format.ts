@@ -14,16 +14,19 @@ export function millions(rials: number | null | undefined, locale: Locale): stri
   return formatNumber(Math.round(value * 10) / 10, locale, { maximumFractionDigits: 1 });
 }
 
+function foreignAmount(cents: number, locale: Locale): string {
+  return formatNumber(cents / 100, locale, { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 });
+}
+
 export function money(amount: number | null | undefined, currency: string, locale: Locale): string {
   if (amount === null || amount === undefined) return "—";
   if (currency === "IRR") return `${toman(amount, locale)} ${locale === "fa" ? "تومان" : "toman"}`;
-  return `${formatNumber(Math.round(amount / 100), locale)} ${currency}`;
+  return `${foreignAmount(amount, locale)} ${currency}`;
 }
 
 export function range(min: number, max: number, currency: string, locale: Locale): string {
   const unit = currency === "IRR" ? (locale === "fa" ? "تومان" : "toman") : currency;
-  const f =
-    currency === "IRR" ? (x: number) => toman(x, locale) : (x: number) => formatNumber(Math.round(x / 100), locale);
+  const f = currency === "IRR" ? (x: number) => toman(x, locale) : (x: number) => foreignAmount(x, locale);
   return `${f(min)} – ${f(max)} ${unit}`;
 }
 
@@ -71,6 +74,11 @@ export function monthLabel(value: string, locale: Locale): string {
   const match = /^(\d{4})-(\d{2})$/.exec(value);
   const name = match ? (locale === "fa" ? MONTHS_FA : MONTHS_EN)[Number(match[2]) - 1] : undefined;
   return match && name ? `${name} ${digits(match[1]!, locale)}` : digits(value, locale);
+}
+
+/** Leave separators in an editable salary untouched until the grouping and precision have been checked. */
+export function payInput(text: string, locale: Locale): string {
+  return digits(toLatinDigits(text), locale);
 }
 
 /** What stands in a number field: the page's digits, thousands kept apart. Words such as «۴۲ میلیون» stay as typed. */
