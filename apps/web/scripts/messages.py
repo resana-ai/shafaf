@@ -571,6 +571,10 @@ M: dict[str, tuple[str, str]] = {
     "employer.benchmarks": ("مقایسه با حقوق بازار", "Market pay reports"),
     "employer.unanswered": ("بی‌پاسخ", "Unanswered"),
     "employer.reply": ("پاسخ رسمی", "Official reply"),
+    "employer.replyChanged": (
+        "پاسخ رسمی تغییر کرده است. برای نگه داشتن پیش‌نویس، آن را کپی کنید. سپس «انصراف» را بزنید و ویرایشگر را دوباره باز کنید تا آخرین نسخه را ببینید.",
+        "The official reply changed. Copy your draft if you want to keep it, then cancel and reopen the editor to see the latest version.",
+    ),
     "employer.replyHint": (
         "تا ۳٬۰۰۰ کاراکتر؛ پیش از نمایش بررسی می‌شود. هویت نویسنده را حدس نزنید و تهدید نکنید.",
         "Up to 3,000 characters, reviewed before it shows. Do not guess who wrote it and do not threaten.",

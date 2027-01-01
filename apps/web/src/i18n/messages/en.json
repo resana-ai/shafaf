@@ -607,6 +607,7 @@
     "benchmarks": "Market pay reports",
     "unanswered": "Unanswered",
     "reply": "Official reply",
+    "replyChanged": "The official reply changed. Copy your draft if you want to keep it, then cancel and reopen the editor to see the latest version.",
     "replyHint": "Up to 3,000 characters, reviewed before it shows. Do not guess who wrote it and do not threaten.",
     "signature": "Signature",
     "send": "Send reply",

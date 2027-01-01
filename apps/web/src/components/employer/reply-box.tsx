@@ -1,6 +1,7 @@
 "use client";
 
 import { Send, Trash2, X } from "lucide-react";
+import { Alert } from "@resana/ui/alert";
 import { Badge } from "@resana/ui/badge";
 import { Button } from "@resana/ui/button";
 import { Field } from "@resana/ui/field";
@@ -41,38 +42,58 @@ export function ReplyBox({
   const tc = useTranslations("common");
   const router = useRouter();
   const locale = useLocale() === "fa" ? "fa" : "en";
-  const [open, setOpen] = useState(false);
-  const [body, setBody] = useState(reply?.body ?? "");
-  const [signature, setSignature] = useState(reply?.signature ?? defaultSignature);
+  const [editing, setEditing] = useState<{ original: Reply | null } | null>(null);
+  const [body, setBody] = useState("");
+  const [signature, setSignature] = useState("");
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [busy, setBusy] = useState(false);
+  // A refresh can replace the reply under an open editor. Never attach its
+  // newer version (or a new reply's ID) to a draft based on the old one.
+  const changed =
+    problem?.status === 412 || editing?.original?.id !== reply?.id || editing?.original?.version !== reply?.version;
+
+  function edit() {
+    setEditing({ original: reply });
+    setBody(reply?.body ?? "");
+    setSignature(reply ? (reply.signature ?? "") : defaultSignature);
+    setProblem(null);
+  }
 
   async function save() {
+    if (!editing || changed || busy || body.trim().length < 10) return;
     setBusy(true);
     setProblem(null);
-    const r = reply
-      ? await bff(`employer/responses/${reply.id}`, {
+    const { original } = editing;
+    const r = original
+      ? await bff(`employer/responses/${original.id}`, {
           method: "PATCH",
-          body: { body, signature: signature || null },
-          headers: { "If-Match": `"${reply.version}"` },
+          // On PATCH null means "leave unchanged". An empty string clears the signature.
+          body: { body, signature: signature === (original.signature ?? "") ? null : signature },
+          headers: { "If-Match": `"${original.version}"` },
         })
       : await bff(`employer/companies/${companyId}/responses`, {
           body: { [kind === "review" ? "review_id" : "interview_id"]: targetId, body, signature: signature || null },
         });
     setBusy(false);
     if (r.ok) {
-      setOpen(false);
+      setEditing(null);
       router.refresh();
-    } else setProblem(r.problem);
+    } else {
+      setProblem({ ...r.problem, status: r.status });
+      if (r.status === 412) router.refresh();
+    }
   }
   async function remove() {
-    if (!reply) return;
+    if (!reply || busy) return;
+    setBusy(true);
+    setProblem(null);
     const r = await bff(`employer/responses/${reply.id}`, { method: "DELETE" });
+    setBusy(false);
     if (r.ok) router.refresh();
-    else setProblem(r.problem);
+    else setProblem(r.problem ?? {});
   }
 
-  if (!open) {
+  if (!editing) {
     return (
       <div className="space-y-2">
         {reply ? (
@@ -91,13 +112,14 @@ export function ReplyBox({
           <Button
             size="sm"
             variant={reply ? "secondary" : "primary"}
-            onClick={() => setOpen(true)}
+            onClick={edit}
+            disabled={busy}
             data-testid="reply-open"
           >
             {reply ? t("editReply") : t("reply")}
           </Button>
           {reply ? (
-            <Button size="sm" variant="ghost" onClick={() => void remove()}>
+            <Button size="sm" variant="ghost" loading={busy} onClick={() => void remove()}>
               <Trash2 aria-hidden /> {tc("delete")}
             </Button>
           ) : null}
@@ -115,28 +137,56 @@ export function ReplyBox({
         void save();
       }}
     >
-      <ProblemAlert problem={problem} />
+      {changed ? (
+        <Alert role="alert" tone="danger">
+          {t("replyChanged")}
+        </Alert>
+      ) : (
+        <ProblemAlert problem={problem} />
+      )}
       <Field label={t("reply")} hint={t("replyHint")}>
-        <Textarea rows={5} maxLength={REPLY_LIMIT} value={body} onChange={(e) => setBody(e.target.value)} />
+        <Textarea
+          rows={5}
+          maxLength={REPLY_LIMIT}
+          value={body}
+          readOnly={busy || changed}
+          onChange={(e) => setBody(e.target.value)}
+        />
       </Field>
-      <RefineText
-        product="shafaf"
-        surface="company-reply"
-        field="A company's public reply to a review"
-        locale={locale}
-        endpoint="/api/copilot"
-        read={() => body}
-        write={setBody}
-        maxLength={REPLY_LIMIT}
-      />
+      <fieldset disabled={busy || changed}>
+        <RefineText
+          product="shafaf"
+          surface="company-reply"
+          field="A company's public reply to a review"
+          locale={locale}
+          endpoint="/api/copilot"
+          read={() => body}
+          write={setBody}
+          maxLength={REPLY_LIMIT}
+        />
+      </fieldset>
       <Field label={t("signature")} optional>
-        <Input value={signature} maxLength={120} onChange={(e) => setSignature(e.target.value)} />
+        <Input
+          value={signature}
+          maxLength={120}
+          readOnly={busy || changed}
+          onChange={(e) => setSignature(e.target.value)}
+        />
       </Field>
       <div className="flex gap-2">
-        <Button type="submit" size="sm" loading={busy} disabled={body.trim().length < 10}>
+        <Button type="submit" size="sm" loading={busy} disabled={changed || body.trim().length < 10}>
           <Send aria-hidden /> {t("send")}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            setProblem(null);
+            setEditing(null);
+          }}
+        >
           <X aria-hidden /> {tc("cancel")}
         </Button>
       </div>
