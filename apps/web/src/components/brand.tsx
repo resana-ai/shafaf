@@ -8,7 +8,7 @@ export async function Brand({ org }: { org?: string | null }) {
   return (
     <>
       <ProductIcon product={BRAND_ID} size={36} />
-      <div className="min-w-0 leading-tight max-[409px]:[.account-workspace_.site-header_&]:hidden">
+      <div className="min-w-0 leading-tight max-[409px]:[.account-workspace_.site-header_&]:sr-only">
         <p className="truncate text-sm font-bold sm:text-base">{t("name")}</p>
         {org ? (
           <p dir="auto" title={org} className="hidden truncate text-xs text-muted sm:block">
