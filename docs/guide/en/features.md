@@ -13,9 +13,11 @@ Compare two offers for the same role and city. Enter a consistent pay period, se
 | [Compare two offers](features.md#topic-offer-comparison) | Job seekers open Calculator → Compare two offers. No account is required. |
 | [Estimate take-home pay](features.md#topic-pay-calculator) | Anyone can open Calculator → Net and gross pay. |
 | [Compare purchasing power](features.md#topic-real-value) | Anyone can open Calculator → Real value. |
+| [Set pay units and notifications](features.md#topic-account-preferences) | Sign in and open My account → Settings. |
 | [Review a foreign-currency offer](features.md#topic-remote-pay) | A remote worker starts in Salaries → Remote, then opens Calculator → Currency conversion. |
 | [Contribute a salary](features.md#topic-share-pay) | A signed-in contributor selects Contribute → Salary. |
 | [Write an anonymous review](features.md#topic-anonymous-review) | Current or former employees sign in and open Contribute → Company review. |
+| [Share an interview experience](features.md#topic-interview-review) | Sign in and open Contribute → Interview experience. Have the company name and the stages you completed ready. |
 | [Claim a company page](features.md#topic-company-claim) | An authorized representative signs in with the relevant Resana organization and opens Employer → Claim. |
 | [Respond to an employee review](features.md#topic-company-reply) | An authorized owner or editor opens Employer → a managed page → Reviews. |
 | [Check a benchmark before ordering](features.md#topic-benchmark-coverage) | An employer with an active organization opens Employer → Benchmarks → New report. |
@@ -197,6 +199,44 @@ The historical comparison uses index data. Future amounts depend on the assumpti
 
 [Interactive chapter](../../explore.html?lang=en#guide/real-value) · [All features](features.md)
 
+<a id="topic-account-preferences"></a>
+
+## Set pay units and notifications
+
+<p align="center"><img src="../figures/guide-account-preferences.svg" alt="Set pay units and notifications" width="496"></p>
+
+Sign in and open My account → Settings.
+
+### Steps
+
+1. Choose Today’s money or As paid then.
+2. Select net or gross pay and choose toman or rial.
+3. Under Notifications, choose In app, E-mail or both for each type of alert.
+4. Select Save.
+
+### Worked example
+
+Mina wants to compare take-home pay in toman at today’s prices. She chooses Today’s money, Net and toman. She keeps all three in-app alerts and adds E-mail only for employer replies.
+
+Open Settings again. The employer reply row should have both boxes checked. The contribution result row should have only In app checked.
+
+### Check the result
+
+Wait for Saved, then reopen Settings. Check the pay basis, unit and delivery channels for contribution results, employer replies and the end of full access.
+
+> **Field note**
+>
+> If a figure is ten times what you expected, check whether the amount is in rial and the comparison is in toman. Match the units before comparing net and gross pay.
+
+### Related API operations and tools
+
+- [`GET /v1/me/settings`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=api&item=get+%2Fv1%2Fme%2Fsettings)
+- [`PATCH /v1/me/settings`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=api&item=patch+%2Fv1%2Fme%2Fsettings)
+- [`shafaf.get_my_settings`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=tools&item=read+shafaf.get_my_settings)
+- [`shafaf.update_my_settings`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=tools&item=write+shafaf.update_my_settings)
+
+[Interactive chapter](../../explore.html?lang=en#guide/account-preferences) · [All features](features.md)
+
 <a id="topic-remote-pay"></a>
 
 ## Review a foreign-currency offer
@@ -305,6 +345,46 @@ Resolve blocking privacy warnings manually. A suggested rewrite may be unavailab
 - [`shafaf.check_review_text`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=tools&item=read+shafaf.check_review_text)
 
 [Interactive chapter](../../explore.html?lang=en#guide/anonymous-review) · [All features](features.md)
+
+<a id="topic-interview-review"></a>
+
+## Share an interview experience
+
+<p align="center"><img src="../figures/guide-interview-review.svg" alt="Share an interview experience" width="496"></p>
+
+Sign in and open Contribute → Interview experience. Have the company name and the stages you completed ready.
+
+### Steps
+
+1. Select the company and at least one stage.
+2. Choose the duration, difficulty and outcome.
+3. Add any questions you remember without naming interviewers.
+4. Select See the preview and remove identifying details.
+5. If you agree to the content rules and anonymous publication, tick both boxes and submit.
+
+### Worked example
+
+After a phone screen and a technical interview at Silver Meadow, Sara received an offer in ten days. She selects both stages, 1 to 2 weeks and Offer, then adds the question about helping a new teammate through their first week.
+
+Check that the preview describes the first-week question without revealing a person’s name. After submitting, look for the entry under Interviews. If it says In review, follow that entry instead of submitting again.
+
+### Check the result
+
+When you see “Received”, open My contributions → Interviews. “In review” means the submission still awaits moderation. Follow its status here to see whether it is published or needs changes.
+
+> **Field note**
+>
+> If Submit stays disabled after a correction, reopen the preview and check for blocking privacy warnings. Going back to edit clears both consent boxes, so review them again.
+
+### Related API operations and tools
+
+- [`POST /v1/reviews/preview`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=api&item=post+%2Fv1%2Freviews%2Fpreview)
+- [`POST /v1/companies/{slug}/interviews`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=api&item=post+%2Fv1%2Fcompanies%2F%7Bslug%7D%2Finterviews)
+- [`GET /v1/me/contributions`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=api&item=get+%2Fv1%2Fme%2Fcontributions)
+- [`shafaf.share_interview_experience`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=tools&item=critical+shafaf.share_interview_experience)
+- [`shafaf.list_my_contributions`](../../../apps/web/public/reference/index.html?lang=en&product=shafaf&section=tools&item=read+shafaf.list_my_contributions)
+
+[Interactive chapter](../../explore.html?lang=en#guide/interview-review) · [All features](features.md)
 
 <a id="topic-company-claim"></a>
 

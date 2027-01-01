@@ -7,7 +7,7 @@
 A larger monthly figure can hide longer hours or a different mix of benefits. Shafaf lets you compare salary ranges, put offers on the same basis and inspect the assumptions behind a take-home pay estimate.
 
 <p align="center">
-<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="11 Guides" height="28"></a>
+<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="13 Guides" height="28"></a>
 <a href="docs/guide/en/interfaces.md#http-operations"><img src="docs/guide/badges/interfaces.svg" alt="111 API" height="28"></a>
 <a href="docs/guide/en/agents.md#registered-workflows"><img src="docs/guide/badges/agents.svg" alt="3 Workflows" height="28"></a>
 <a href="docs/guide/en/interfaces.md#mcp-tools"><img src="docs/guide/badges/tools.svg" alt="80 MCP tools" height="28"></a>
@@ -22,7 +22,7 @@ A larger monthly figure can hide longer hours or a different mix of benefits. Sh
 </p>
 
 <p align="center">
-<a href="docs/guide/en/index.md">Start here</a> · <a href="docs/guide/en/features.md">Features</a> · <a href="docs/guide/en/agents.md">AI agents</a> · <a href="docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="docs/guide/en/deployment.md#deploy-infrastructure">OpenTofu &amp; Terraform</a> · <a href="docs/guide/en/interfaces.md">API and MCP</a> · <a href="docs/explore.html">Interactive manual</a>
+<a href="docs/guide/en/index.md">Start here</a> · <a href="docs/guide/en/features.md">Features</a> · <a href="docs/guide/en/agents.md">AI agents</a> · <a href="docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="docs/guide/en/deployment.md#deploy-infrastructure">OpenTofu &amp; Terraform</a> · <a href="docs/guide/en/interfaces.md">API and MCP</a> · <a href="docs/explore.html">Interactive manual (open from checkout)</a>
 </p>
 
 <p align="center">
@@ -48,7 +48,9 @@ Put the numbers behind an offer in context. Salaries, anonymous company reviews 
 
 Compare two offers for the same role and city. Enter a consistent pay period, separate fixed compensation from variable benefits and inspect how much evidence supports the local market estimate.
 
-![Shafaf workspace in English](docs/images/workspace.png)
+**[Check access and contributions, or open Compare offers to put two offers on the same terms.](docs/guide/en/features.md#topic-offer-comparison)**
+
+![Check access and contributions, or open Compare offers to put two offers on the same terms.](docs/images/workspace.png)
 
 ### Follow the workflow
 
@@ -60,14 +62,14 @@ Compare two offers for the same role and city. Enter a consistent pay period, se
 | 2 | [Compare two offers](docs/guide/en/features.md#topic-offer-comparison) | Compare annual totals after commuting costs and the one-time bonus. |
 | 3 | [Estimate take-home pay](docs/guide/en/features.md#topic-pay-calculator) | Check the year, source and review status of the rules used for deductions. |
 
-**[Follow a submitted interview review while it awaits moderation.](docs/guide/en/features.md)**
+**[Follow a submitted interview review while it awaits moderation.](docs/guide/en/features.md#topic-interview-review)**
 
 ![Follow a submitted interview review while it awaits moderation.](docs/images/workflow.png)
 
 > [!TIP]
 > **Both amounts use the same currency and period.** Choose the same city, seniority and pay period on both sides. If the sample is too small, record that uncertainty. Compare the offer’s fixed and variable amounts separately.
 
-**[Choose take-home or gross pay, display units and the notifications you receive.](docs/guide/en/features.md)**
+**[Choose take-home or gross pay, display units and the notifications you receive.](docs/guide/en/features.md#topic-account-preferences)**
 
 ![Choose take-home or gross pay, display units and the notifications you receive.](docs/images/detail.png)
 
@@ -75,7 +77,7 @@ Compare two offers for the same role and city. Enter a consistent pay period, se
 
 Choose the stages you actually completed, how long they took and the outcome. Leave out interviewer names and other identifying details. You can check progress in My contributions after submission.
 
-**[Record the interview stages, duration and outcome.](docs/guide/en/features.md)**
+**[Record the interview stages, duration and outcome.](docs/guide/en/features.md#topic-interview-review)**
 
 ![Record the interview stages, duration and outcome.](docs/images/page.png)
 
@@ -120,7 +122,7 @@ sequenceDiagram
 > [!CAUTION]
 > A small sample can make a pay range misleading. Check the cohort size, pay period and currency before sharing a comparison.
 
-**[Review a company and check how the form protects people on small teams.](docs/guide/en/features.md)**
+**[Review a company and check how the form protects people on small teams.](docs/guide/en/features.md#topic-anonymous-review)**
 
 ![Review a company and check how the form protects people on small teams.](docs/images/context.png)
 
@@ -152,7 +154,7 @@ flowchart LR
 
 </details>
 
-**111 documented HTTP operations** · **80 MCP tools** · **3 guided workflows** · **11 feature guides**
+**111 documented HTTP operations** · **80 MCP tools** · **3 guided workflows** · **13 feature guides**
 
 Use the [interface inventory](docs/guide/en/interfaces.md) to identify the operation and its product. The [interactive reference](apps/web/public/reference/index.html) includes the exported request and response definitions. A registered tool still needs the relevant user's access and an enabled product.
 

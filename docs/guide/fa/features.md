@@ -13,9 +13,11 @@
 | [مقایسهٔ دو پیشنهاد همکاری](features.md#topic-offer-comparison) | کارجو از ماشین‌حساب به مقایسهٔ دو پیشنهاد همکاری می‌رود. ورود لازم نیست. |
 | [برآورد دریافتی خالص](features.md#topic-pay-calculator) | در ماشین‌حساب عمومی، بخش حقوق خالص و ناخالص را باز کنید. |
 | [مقایسهٔ قدرت خرید](features.md#topic-real-value) | در ماشین‌حساب عمومی، ارزش واقعی را باز کنید. |
+| [تنظیم واحد حقوق و اعلان‌ها](features.md#topic-account-preferences) | پس از ورود، در «حساب من» بخش «تنظیمات» را باز کنید. |
 | [بررسی پیشنهاد ارزی](features.md#topic-remote-pay) | برای کار دورکار ابتدا به حقوق ← دورکاری و سپس ماشین‌حساب ← تبدیل ارز بروید. |
 | [ثبت گزارش حقوق](features.md#topic-share-pay) | پس از ورود از بخش مشارکت، حقوق را انتخاب کنید. |
 | [نوشتن نظر ناشناس](features.md#topic-anonymous-review) | کارمند فعلی یا سابق پس از ورود، از مشارکت به ثبت نظر دربارهٔ شرکت می‌رود. |
+| [ثبت تجربهٔ مصاحبه](features.md#topic-interview-review) | پس از ورود، از بخش «مشارکت» به «تجربهٔ مصاحبه» بروید. نام شرکت و مرحله‌هایی را که گذرانده‌اید به یاد بیاورید. |
 | [درخواست مدیریت صفحهٔ شرکت](features.md#topic-company-claim) | نمایندهٔ مجاز با سازمان مربوط در رسانا وارد می‌شود و در بخش کارفرما، درخواست مدیریت صفحه را باز می‌کند. |
 | [پاسخ رسمی به نظر](features.md#topic-company-reply) | مالک یا ویرایشگر مجاز در بخش کارفرما، صفحهٔ شرکت و سپس نظرها را باز می‌کند. |
 | [بررسی پوشش گزارش پیش از سفارش](features.md#topic-benchmark-coverage) | کارفرما در سازمان فعال، از بخش کارفرما به گزارش‌های مقایسه‌ای و سپس گزارش جدید می‌رود. |
@@ -197,6 +199,43 @@
 
 [صفحهٔ تعاملی](../../explore.html?lang=fa#guide/real-value) · [همهٔ قابلیت‌ها](features.md)
 
+<a id="topic-account-preferences"></a>
+
+## تنظیم واحد حقوق و اعلان‌ها
+
+<p align="center"><img src="../figures/guide-account-preferences.svg" alt="تنظیم واحد حقوق و اعلان‌ها" width="496"></p>
+
+پس از ورود، در «حساب من» بخش «تنظیمات» را باز کنید.
+
+### مراحل انجام
+
+1. در «نمایش اعداد» گزینهٔ «به پول امروز» یا «مبلغ همان زمان» را انتخاب کنید.
+2. حقوق خالص یا ناخالص و واحد تومان یا ریال را مشخص کنید.
+3. در «اعلان‌ها» برای هر ردیف «درون برنامه»، «ایمیل» یا هر دو را انتخاب کنید. «ذخیره» را بزنید.
+
+### نمونهٔ عملی
+
+مینا می‌خواهد دریافتی خالص را به ارزش امروز و به تومان مقایسه کند. «به پول امروز»، «خالص» و «تومان» را انتخاب می‌کند. هر سه اعلان درون برنامه را نگه می‌دارد و فقط برای پاسخ کارفرما «ایمیل» را هم انتخاب می‌کند.
+
+تنظیمات را دوباره باز کنید. در ردیف پاسخ کارفرما باید هر دو گزینه علامت خورده باشند و در ردیف نتیجهٔ بررسی مشارکت فقط «درون برنامه» انتخاب شده باشد.
+
+### بررسی نتیجه
+
+پس از دیدن «ذخیره شد»، تنظیمات را دوباره باز کنید. مبنای نمایش حقوق، واحد پول و راه دریافت اعلان‌های نتیجهٔ بررسی مشارکت، پاسخ کارفرما و نزدیک شدن به پایان دسترسی کامل را بررسی کنید.
+
+> **نکتهٔ کاربردی**
+>
+> اگر مبلغ ده برابر انتظار شماست، ببینید یکی از دو رقم به ریال و دیگری به تومان نوشته شده است یا نه. پیش از مقایسهٔ حقوق خالص و ناخالص، واحدها را یکسان کنید.
+
+### رابط‌ها و ابزارهای این کار
+
+- [`GET /v1/me/settings`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=api&item=get+%2Fv1%2Fme%2Fsettings)
+- [`PATCH /v1/me/settings`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=api&item=patch+%2Fv1%2Fme%2Fsettings)
+- [`shafaf.get_my_settings`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=tools&item=read+shafaf.get_my_settings)
+- [`shafaf.update_my_settings`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=tools&item=write+shafaf.update_my_settings)
+
+[صفحهٔ تعاملی](../../explore.html?lang=fa#guide/account-preferences) · [همهٔ قابلیت‌ها](features.md)
+
 <a id="topic-remote-pay"></a>
 
 ## بررسی پیشنهاد ارزی
@@ -305,6 +344,45 @@
 - [`shafaf.check_review_text`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=tools&item=read+shafaf.check_review_text)
 
 [صفحهٔ تعاملی](../../explore.html?lang=fa#guide/anonymous-review) · [همهٔ قابلیت‌ها](features.md)
+
+<a id="topic-interview-review"></a>
+
+## ثبت تجربهٔ مصاحبه
+
+<p align="center"><img src="../figures/guide-interview-review.svg" alt="ثبت تجربهٔ مصاحبه" width="496"></p>
+
+پس از ورود، از بخش «مشارکت» به «تجربهٔ مصاحبه» بروید. نام شرکت و مرحله‌هایی را که گذرانده‌اید به یاد بیاورید.
+
+### مراحل انجام
+
+1. شرکت و دست‌کم یک مرحله را انتخاب کنید.
+2. مدت فرایند، میزان سختی و نتیجه را مشخص کنید.
+3. سؤال‌هایی را که به خاطر دارید بدون نام مصاحبه‌گر بنویسید. «دیدن پیش‌نمایش» را بزنید و نشانه‌های هویت افراد را حذف کنید.
+4. اگر با قوانین محتوا و انتشار ناشناس موافقید، هر دو گزینه را علامت بزنید و «ثبت» را بزنید.
+
+### نمونهٔ عملی
+
+سارا پس از مصاحبهٔ تلفنی و فنی در شرکت سیلور مدو، ظرف ده روز پیشنهاد کار گرفت. هر دو مرحله، بازهٔ یک تا دو هفته و نتیجهٔ «پیشنهاد کار» را انتخاب می‌کند. سپس سؤال مربوط به کمک به همکار تازه‌وارد در هفتهٔ اول را می‌نویسد.
+
+در پیش‌نمایش ببینید سؤال هفتهٔ اول بدون اشاره به نام کسی آمده است. پس از ثبت، نوشته را در بخش «تجربه‌های مصاحبه» پیدا کنید. اگر «در صف بررسی» است، همان نوشته را پیگیری کنید و دوباره آن را نفرستید.
+
+### بررسی نتیجه
+
+پس از دیدن «دریافت شد»، در «مشارکت‌های من» بخش «تجربه‌های مصاحبه» را باز کنید. «در صف بررسی» یعنی ناظر هنوز باید نوشته را بررسی کند. همین‌جا می‌توانید ببینید نوشته منتشر شده یا نیاز به اصلاح دارد.
+
+> **نکتهٔ کاربردی**
+>
+> اگر پس از اصلاح متن هنوز «ثبت» غیرفعال است، پیش‌نمایش را دوباره باز کنید و هشدارهای حریم خصوصی را بررسی کنید. بازگشت برای ویرایش، علامت هر دو گزینهٔ رضایت را برمی‌دارد. پیش از ثبت آن‌ها را دوباره بخوانید.
+
+### رابط‌ها و ابزارهای این کار
+
+- [`POST /v1/reviews/preview`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=api&item=post+%2Fv1%2Freviews%2Fpreview)
+- [`POST /v1/companies/{slug}/interviews`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=api&item=post+%2Fv1%2Fcompanies%2F%7Bslug%7D%2Finterviews)
+- [`GET /v1/me/contributions`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=api&item=get+%2Fv1%2Fme%2Fcontributions)
+- [`shafaf.share_interview_experience`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=tools&item=critical+shafaf.share_interview_experience)
+- [`shafaf.list_my_contributions`](../../../apps/web/public/reference/index.html?lang=fa&product=shafaf&section=tools&item=read+shafaf.list_my_contributions)
+
+[صفحهٔ تعاملی](../../explore.html?lang=fa#guide/interview-review) · [همهٔ قابلیت‌ها](features.md)
 
 <a id="topic-company-claim"></a>
 
